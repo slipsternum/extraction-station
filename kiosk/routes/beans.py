@@ -1,5 +1,6 @@
 """Beans, recipes and the move to the freezer."""
 
+import io
 import json
 from typing import Literal
 
@@ -186,8 +187,10 @@ async def bean_qr(bean_id: int, ctx: Ctx = Depends(get_ctx)):
     row = await require_bean(ctx, bean_id)
     if not row["shop_url"]:
         raise HTTPException(404, "No shop link")
-    svg = segno.make(row["shop_url"], error="m").svg_inline(scale=8, border=2)
-    return Response(svg, media_type="image/svg+xml")
+    # A standalone document (XML declaration + xmlns): svg_inline omits xmlns, which breaks <img src>.
+    buf = io.BytesIO()
+    segno.make(row["shop_url"], error="m").save(buf, kind="svg", scale=8, border=2)
+    return Response(buf.getvalue(), media_type="image/svg+xml")
 
 
 @router.put("/beans/{bean_ref}/recipes/{method}")
