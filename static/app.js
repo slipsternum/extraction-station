@@ -48,6 +48,8 @@ const visBeans = () => beans().filter((b) => !b.hidden);
 const findBean = (id) => beans().find((b) => String(b.id) === String(id)) || (S.all || []).find((b) => String(b.id) === String(id));
 const quickOn = () => S.quick == null ? !!(D && D.quick_mode) : S.quick;
 const cutoff = () => (D && D.settings && D.settings.quick_until) || '08:30';
+const bagsN = (n) => `${n} ${n === 1 ? 'bag' : 'bags'}`;
+const cap1 = (t) => String(t || '').replace(/^./, (c) => c.toUpperCase());
 const mName = (m) => m === 'esp' ? 'Espresso' : 'Filter';
 
 function mIcon(m, cls = 'w-6 h-6') {
@@ -120,7 +122,7 @@ function stockTiles(b) {
   const tile = (m) => {
     const n = stockOf(b, sz[m]); const out = b.size_out === m;
     return `<div class="rounded-3xl border px-5 py-4 text-left ${out ? 'border-amber-300 bg-amber-50' : 'border-stone-200 bg-white'}">
-    <div class="text-lg flex items-center gap-2 ${out ? 'text-amber-800' : 'text-stone-500'}">${mIcon(m, 'w-6 h-6')}${mName(m)} bags</div>
+    <div class="text-lg flex items-center gap-2 ${out ? 'text-amber-800' : 'text-stone-500'}">${mIcon(m, 'w-6 h-6')}${mName(m)}</div>
     <div class="flex items-baseline gap-2 mt-1"><span class="text-4xl font-semibold tabular-nums">${n == null ? 0 : n}</span><span class="text-lg text-stone-500">× ${sz[m]} g</span></div>
     <div class="h-6 text-base text-amber-800">${out ? 'Run out' : ''}</div></div>`;
   };
@@ -217,7 +219,7 @@ function card(b) {
     else { const dial = ['esp', 'fil'].filter((x) => !b.recipes[x].dialled); if (dial.length) pill = `<span class="rounded-full pl-3 pr-2 py-1 text-base font-medium bg-amber-100 text-amber-800 flex items-center gap-1.5 whitespace-nowrap">Dialling in${dial.map((x) => mIcon(x, 'w-5 h-5')).join('')}</span>`; }
   }
   let line;
-  if (S.reorder && low) line = `<span class="text-lg text-red-700 flex items-center gap-2">${icon('scan-qr-code', 'w-5 h-5')}${b.shop_url ? 'Tap for the reorder code' : 'No link'}</span>`;
+  if (S.reorder && low) line = `<span class="text-lg text-red-700 flex items-center gap-2">${icon('scan-qr-code', 'w-5 h-5')}${b.shop_url ? 'Tap for the code' : 'No link'}</span>`;
   else if (S.arrange) line = `<span class="text-lg text-stone-500 flex items-center gap-2">${icon('grip', 'w-5 h-5')}Drag to move</span>`;
   else if (quick) line = `<span class="text-xl text-brew-700 font-medium flex items-center gap-2">${mIcon(m, 'w-6 h-6')}Grind ${r.grind}</span>`;
   else line = (b.notes || []).map((n) => { const [bg, fg] = noteTone(n); return `<span class="min-w-0 truncate rounded-full px-2.5 py-0.5 text-sm font-medium" style="background:${bg};color:${fg}">${esc(n)}</span>`; }).join('');
@@ -326,7 +328,7 @@ function pick() {
         <button class="${primary} w-full" data-a="used-one">${icon('check', 'w-10 h-10')}Used one</button>
         <div class="grid grid-cols-3 gap-4">
           <button class="${oB} h-20 text-xl" data-a="method" data-m="${other}">${mIcon(other, 'w-7 h-7')}${mName(other)}</button>
-          <button class="${oB} h-20 text-xl" data-a="log-now">${icon('mic', 'w-7 h-7')}With a note</button>
+          <button class="${oB} h-20 text-xl whitespace-nowrap px-3" data-a="log-now">${icon('mic', 'w-7 h-7')}With a note</button>
           <button class="${oB} h-20 text-xl" data-a="full">${icon('sliders-horizontal', 'w-7 h-7')}Full</button>
         </div>
       </div>
@@ -375,7 +377,7 @@ function recipeView() {
         <div class="w-20 shrink-0">${b.odds ? jar('w-20 h-24') : art(b)}</div>
         <div class="min-w-0">
           <h2 class="text-3xl font-semibold truncate">${esc(b.name)}</h2>
-          <p class="text-xl text-stone-500 mt-1 flex items-center gap-2 whitespace-nowrap">${mIcon(S.method, 'w-7 h-7')}${esp ? 'Espresso' : 'Filter on the Hario Switch'}</p>
+          <p class="text-lg text-stone-500 mt-1 flex items-center gap-2 min-w-0">${mIcon(S.method, 'w-6 h-6')}<span class="truncate">${esp ? 'Espresso' : 'Filter on the Hario Switch'}</span></p>
         </div>
         <button class="${oB} h-16 text-xl ml-auto px-5 shrink-0" data-a="rec-edit">${icon('pencil', 'w-6 h-6')}Edit</button>
       </div>
@@ -477,7 +479,7 @@ function freezeView() {
         <h2 class="text-4xl font-semibold mt-4">Move ${esc(b.name)} to the freezer</h2>
         <div class="mt-6 w-full rounded-3xl bg-white border border-stone-200 p-6 text-left">
           <div class="text-lg text-stone-500">After freezing</div>
-          <div class="text-2xl text-stone-700 mt-2 flex items-center gap-3">${icon('pencil-line', 'w-7 h-7 shrink-0')}The new code and freezer section appear on the next screen</div>
+          <div class="text-2xl text-stone-700 mt-2 flex items-center gap-3">${icon('pencil-line', 'w-7 h-7 shrink-0')}<span>The new code and section show next</span></div>
         </div>
       </div>
       <div class="flex flex-col gap-4">
@@ -517,7 +519,7 @@ function oddsView() {
       <div class="flex items-end justify-center gap-8">
         ${jar('h-[24rem]', items)}
         <div class="pb-4"><div class="text-2xl text-stone-500">${J ? `Jar ${J.number}` : 'No jar open'}</div><div class="text-7xl font-semibold tabular-nums">${total} g</div><p class="text-2xl text-stone-500 mt-1">about ${Math.floor(total / 18)} shots</p>
-        ${J ? `<p class="text-xl mt-4 rounded-full px-4 py-2 inline-flex items-center gap-2 ${J.warn ? 'bg-amber-100 text-amber-800' : 'bg-white border border-stone-200 text-stone-600'}">${icon('calendar', 'w-5 h-5')}Use by ${fmtDate(J.use_by)}</p><p class="text-lg ${J.warn ? 'text-amber-800' : 'text-stone-500'} mt-2">${J.days_left} ${J.days_left === 1 ? 'day' : 'days'} left</p>` : ''}</div>
+        ${J ? `<p class="text-xl mt-4 rounded-full px-4 py-2 inline-flex items-center gap-2 whitespace-nowrap ${J.warn ? 'bg-amber-100 text-amber-800' : 'bg-white border border-stone-200 text-stone-600'}">${icon('calendar', 'w-5 h-5')}Use by ${fmtDate(J.use_by)}</p><p class="text-lg ${J.warn ? 'text-amber-800' : 'text-stone-500'} mt-2">${J.days_left} ${J.days_left === 1 ? 'day' : 'days'} left</p>` : ''}</div>
       </div>
       <div class="flex flex-col gap-4">
         <div class="grid grid-cols-2 gap-3 h-[11.5rem] content-start overflow-hidden">${items.slice(0, 4).map((x) => `<div class="flex items-center gap-3 rounded-3xl bg-white border border-stone-200 p-3 h-[5.5rem]"><div class="w-12 shrink-0">${art(x)}</div><div class="min-w-0"><div class="text-xl font-semibold leading-tight truncate">${esc(x.name)}</div><div class="text-lg text-stone-500">${x.grams} g</div></div></div>`).join('')}${items.length > 4 ? '' : ''}${!items.length ? `<p class="col-span-2 text-xl text-stone-400 py-6 text-center">Empty. Add leftovers from any bag.</p>` : ''}</div>
@@ -564,7 +566,7 @@ function hiddenView() {
   const h = (S.all || []).filter((b) => b.hidden);
   return shell(`<div data-view="hidden"><h2 class="text-4xl font-semibold text-center">Hidden beans</h2>
     <p class="text-xl text-stone-500 text-center mt-2">Their history stays in the stats</p>
-    ${h.length ? `<div class="grid grid-cols-4 gap-5 mt-6">${h.slice(0, 8).map((b) => `<div class="rounded-3xl bg-white border border-stone-200 p-4 flex flex-col"><div class="opacity-50 grayscale h-24 flex justify-center">${art(b, 'h-24')}</div><div class="mt-2 text-2xl font-semibold truncate">${esc(b.name)}</div><div class="text-lg text-stone-500">${isShelf(b) ? 'Fresh' : b.total_bags + ' bags'}</div><button class="${oB} h-16 text-xl mt-3 w-full" data-a="unhide" data-id="${b.id}">${icon('eye', 'w-6 h-6')}Show again</button></div>`).join('')}</div>`
+    ${h.length ? `<div class="grid grid-cols-4 gap-5 mt-6">${h.slice(0, 8).map((b) => `<div class="rounded-3xl bg-white border border-stone-200 p-4 flex flex-col"><div class="opacity-50 grayscale h-24 flex justify-center">${art(b, 'h-24')}</div><div class="mt-2 text-2xl font-semibold truncate">${esc(b.name)}</div><div class="text-lg text-stone-500">${isShelf(b) ? 'Fresh' : bagsN(b.total_bags)}</div><button class="${oB} h-16 text-xl mt-3 w-full" data-a="unhide" data-id="${b.id}">${icon('eye', 'w-6 h-6')}Show again</button></div>`).join('')}</div>`
       : `<p class="text-2xl text-stone-400 text-center mt-10">Nothing hidden</p>`}</div>`, false);
 }
 
@@ -619,7 +621,7 @@ function grinderView() {
       </div>
       <div class="flex flex-col gap-5">
         ${stepper('zero', 'z', 'Dial reads at zero', d, '', 1)}
-        <div class="rounded-3xl bg-white border border-stone-200 px-6 py-5 text-xl text-stone-600 min-h-[6rem] flex items-center">${diff === 0 ? 'No change. Your grind numbers stay as they are.' : `Every grind number moves ${diff > 0 ? 'up' : 'down'} by ${Math.abs(diff)}.${ex ? ` ${esc(ex.name)} espresso becomes <b>&nbsp;${ex.recipes.esp.grind + diff}</b>, was ${ex.recipes.esp.grind}.` : ''}`}</div>
+        <div class="rounded-3xl bg-white border border-stone-200 px-6 py-5 text-xl text-stone-600 min-h-[6rem] flex items-center"><span>${diff === 0 ? 'No change. Your grind numbers stay as they are.' : `Every grind number moves ${diff > 0 ? 'up' : 'down'} by ${Math.abs(diff)}.${ex ? ` ${esc(ex.name)} espresso becomes <b>${ex.recipes.esp.grind + diff}</b>, was ${ex.recipes.esp.grind}.` : ''}`}</span></div>
         <button class="${primary} w-full" data-a="zero-save" ${diff === 0 || S.busy ? 'disabled' : ''}>${icon('check', 'w-9 h-9')}Save new zero</button>
       </div>
     </div>`, S.from === 'prefs');
@@ -629,9 +631,9 @@ function grinderView() {
 function beanStatus(b) {
   const ah = (D.settings && D.settings.auto_hide_days) || 7;
   if (isShelf(b)) return ['On the shelf', `${b.shelf_grams || 0} g`];
-  if (b.hidden) return [b.auto_hidden ? 'Hidden automatically' : 'Hidden', b.total_bags ? `${b.total_bags} bags` : `Empty ${b.empty_days || 0} days`];
+  if (b.hidden) return [b.auto_hidden ? 'Hidden automatically' : 'Hidden', b.total_bags ? bagsN(b.total_bags) : `Empty ${b.empty_days || 0} days`];
   if (b.empty) return [b.keep_empty ? 'Kept on Home' : `Hides in ${Math.max(0, ah - (b.empty_days || 0))} days`, `Empty ${b.empty_days || 0} days`];
-  return ['On Home', `${b.total_bags} bags`];
+  return ['On Home', bagsN(b.total_bags)];
 }
 function manager() {
   const F = { all: () => true, home: (b) => !b.hidden, hidden: (b) => b.hidden, empty: (b) => !isShelf(b) && b.empty };
@@ -687,7 +689,7 @@ function statsBody() {
         ${(T.roast || []).length ? `<div class="flex h-8 rounded-full overflow-hidden mt-5">${T.roast.map((r) => `<span class="${(ROAST[r.level] || ROAST.unknown)[1]}" style="width:${r.pct}%"></span>`).join('')}</div>
         <div class="mt-4 flex flex-col gap-2">${T.roast.map((r) => `<div class="flex items-center justify-between text-lg"><span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full ${(ROAST[r.level] || ROAST.unknown)[1]}"></span>${(ROAST[r.level] || ROAST.unknown)[0]}</span><span class="tabular-nums text-stone-500">${Math.round(r.pct)}%</span></div>`).join('')}</div>` : none}`)}
       ${cardC(`${h3('Favourite notes', 'cups')}
-        ${notes.length ? `<div class="flex flex-wrap items-center gap-2 mt-5">${notes.map((n) => { const [bg, fg] = noteTone(n.note); return `<span class="rounded-full px-4 py-1.5 font-medium inline-flex items-center gap-2" style="background:${bg};color:${fg};font-size:${15 + n.cups / nmax * 9}px">${esc(n.note)}<span class="opacity-60 tabular-nums">${n.cups}</span></span>`; }).join('')}</div>` : none}`)}
+        ${notes.length ? `<div class="flex flex-wrap items-center gap-2 mt-5">${notes.map((n) => { const [bg, fg] = noteTone(n.note); return `<span class="rounded-full px-4 py-1.5 font-medium inline-flex items-center gap-2" style="background:${bg};color:${fg};font-size:${15 + n.cups / nmax * 9}px">${esc(cap1(n.note))}<span class="opacity-60 tabular-nums">${n.cups}</span></span>`; }).join('')}</div>` : none}`)}
       ${cardC(`${h3('Roasters', '% of cups')}
         ${roasters.length ? `<div class="flex h-5 rounded-full overflow-hidden mt-5">${roasters.map((r, i) => `<span style="width:${r.pct}%" class="${rc[i % rc.length]}"></span>`).join('')}</div>
         <div class="mt-4 flex flex-col gap-2">${roasters.map((r, i) => `<div class="flex items-center justify-between text-lg"><span class="flex items-center gap-2 min-w-0"><span class="w-3 h-3 rounded-full shrink-0 ${rc[i % rc.length]}"></span><span class="truncate">${esc(r.roaster)}</span></span><span class="tabular-nums text-stone-500">${Math.round(r.pct)}%</span></div>`).join('')}</div>` : none}`)}
@@ -730,7 +732,7 @@ function camCapture() {
   return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.9));
 }
 function camBox(guide, msg) {
-  return `<div class="relative aspect-[4/3] h-[30rem] mx-auto rounded-3xl bg-stone-800 overflow-hidden" data-camera>
+  return `<div class="relative aspect-[4/3] w-full rounded-3xl bg-stone-800 overflow-hidden" data-camera>
       <video id="cam" class="absolute inset-0 w-full h-full object-cover" playsinline muted autoplay></video>
       ${S.camErr ? `<div class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/80 text-2xl">${icon('camera-off', 'w-12 h-12')}${S.camErr}</div>` : `<div class="absolute ${guide} border-4 border-white/80 rounded-2xl"></div><div class="scanline absolute left-10 right-10 h-0.5 bg-brew-200"></div>`}
       ${msg ? `<div class="absolute inset-x-0 bottom-0 bg-stone-900/70 text-white text-xl py-3 text-center">${msg}</div>` : ''}
@@ -886,7 +888,11 @@ function render() {
   const before = S.view === 'home' ? flipRects() : {};
   let html = home();
   const v = VIEWS[S.view]; if (v) html += v();
+  // Keep the live camera <video> across renders so it never blanks or reloads.
+  const oldCam = camStream ? document.getElementById('cam') : null;
   app.innerHTML = html;
+  const newCam = oldCam && document.getElementById('cam');
+  if (newCam) newCam.replaceWith(oldCam);
   if (window.lucide) lucide.createIcons();
   if (S.view === 'home') flipPlay(before);
   camAttach();
