@@ -1,14 +1,14 @@
 // Every screen in normal mode against a real server. AI is not configured (no key).
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, seed, launch, newPage, shot, assertNoScroll, assertCopy, boxes, box, sameBoxes, client } from './lib.mjs';
+import { startServer, seed, launch, newPage, shot, assertNoScroll, assertCopy, assertFits, boxes, box, sameBoxes, client } from './lib.mjs';
 
 let srv, browser, page, api, ids;
 const T0 = '2026-12-01T10:00:00', T1 = '2026-12-16T10:00:00';
 
 async function home() { await page.goto(srv.base + '/'); await page.waitForSelector('[data-header]'); }
 async function openBean(name) { await page.locator('[data-card]', { hasText: name }).click(); await page.waitForSelector('[data-view=pick]'); }
-async function check(name, { scroll = true } = {}) { if (scroll) await assertNoScroll(page, name); await assertCopy(page, name); await shot(page, name); }
+async function check(name, { scroll = true } = {}) { if (scroll) await assertNoScroll(page, name); await assertCopy(page, name); await assertFits(page, name); await shot(page, name); }
 async function close() { await page.locator('[data-a=close]').first().click(); await page.waitForSelector('[data-dialog]', { state: 'detached' }); }
 const headerH = async () => (await box(page, '[data-header]')).height;
 async function sizeOf(sel) { const b = await box(page, sel); return [Math.round(b.width), Math.round(b.height)]; }
@@ -43,7 +43,10 @@ describe('kiosk screens', () => {
     const h0 = await headerH();
     await page.locator('[data-a=reorder]').click();
     assert.equal(await headerH(), h0);
-    assert.ok(await page.locator('[data-card] img[alt="Reorder code"]').count() >= 1, 'a QR code is shown');
+    const qr = page.locator('[data-card] img[alt="Reorder code"]').first();
+    await qr.waitFor();
+    await page.waitForFunction((el) => el.complete, await qr.elementHandle());
+    assert.ok(await qr.evaluate((el) => el.naturalWidth) > 0, 'the QR code image loads');
     await check('home-reorder');
     await page.locator('[data-a=reorder]').click();
   });
@@ -106,6 +109,8 @@ describe('kiosk screens', () => {
     await page.locator('[data-edit]').fill('44'); await page.keyboard.press('Enter');
     assert.match(await page.locator('[data-stepper="log.yield"]').innerText(), /44/);
     await page.locator('[data-stepper="log.next"] [data-d="-1"]').click();
+    const tint = await page.locator('[data-stepper="log.next"]').evaluate((e) => getComputedStyle(e).backgroundColor);
+    assert.notEqual(tint, 'rgb(255, 255, 255)', 'Grind next time turns amber when it differs from Grind');
     sameBoxes(before, await boxes(page, watch), 'filling the fields');
     await page.locator('[data-a=dialled]').click();
     await check('log-filled');
@@ -142,9 +147,12 @@ describe('kiosk screens', () => {
     await page.locator('[data-a=freeze]').click();
     await page.waitForSelector('[data-view=freeze]');
     await check('freeze');
+    const code = await page.locator('[data-fz-code]').innerText();
+    const section = await page.locator('[data-fz-section]').innerText();
     await page.locator('[data-a=fz-save]').click();
     await page.waitForSelector('[data-view=done]');
-    assert.match(await page.locator('[data-write-code]').innerText(), /^B\d+$/);
+    assert.equal(await page.locator('[data-write-code]').innerText(), code, 'preview code matches the saved code');
+    assert.ok(section.endsWith(' ' + await page.locator('[data-section]').innerText()), 'preview section matches: ' + section);
     await close();
   });
 

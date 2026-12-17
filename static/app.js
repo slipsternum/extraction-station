@@ -178,7 +178,7 @@ const numEl = (o, k, step, show, label, cls) => isEd(o, k)
   : `<span class="${cls} flex-1 self-stretch flex items-center justify-center cursor-ew-resize select-none whitespace-nowrap" style="touch-action:none" data-scrub data-o="${o}" data-k="${k}" data-step="${step}" aria-label="${esc(label)}: tap to type, drag to change">${show}</span>`;
 function stepper(obj, k, label, val, unit, step, extra = '') {
   const show = typeof val === 'string' ? val : val + (unit ? ` <span class="text-2xl text-stone-400 font-medium ml-1">${unit}</span>` : '');
-  return `<div class="relative rounded-3xl bg-white border border-stone-200 p-4 ${obj === 'log' && S.filled.includes(k) ? 'ring-2 ring-brew-500' : ''} ${extra}" data-stepper="${obj}.${k}">
+  return `<div class="relative rounded-3xl border p-4 ${obj === 'log' && S.filled.includes(k) ? 'ring-2 ring-brew-500' : ''} ${extra || 'bg-white border-stone-200'}" data-stepper="${obj}.${k}">
     <div class="text-lg text-stone-500 text-center truncate">${label}</div>
     <div class="flex items-center justify-between gap-2 mt-1">
       <button class="${stepBtn}" data-a="step" data-o="${obj}" data-k="${k}" data-d="${-step}" aria-label="Less ${esc(label)}">${icon('minus', 'w-8 h-8')}</button>
@@ -284,8 +284,8 @@ function home() {
   return `
   <header class="flex items-center justify-between mb-4 gap-4 h-20" data-header>
     <div class="min-w-0">
-      <h1 class="text-4xl font-semibold tracking-tight whitespace-nowrap truncate">${quick ? 'Good morning' : 'Pick a coffee'}</h1>
-      <p class="text-xl text-stone-500 mt-1 whitespace-nowrap truncate">${S.reorder ? 'Tap a bag for its reorder code' : S.arrange ? 'Drag to move, eye to hide' : `${D.total_bags || 0} bags in the freezer`}</p>
+      <h1 class="text-4xl font-semibold tracking-tight whitespace-nowrap truncate" data-fit>${quick ? 'Good morning' : 'Pick a coffee'}</h1>
+      <p class="text-xl text-stone-500 mt-1 whitespace-nowrap truncate" data-fit>${S.reorder ? 'Scan a code to reorder' : S.arrange ? 'Drag to move, eye to hide' : `${D.total_bags || 0} bags in the freezer`}</p>
     </div>
     <div class="flex gap-2 items-center shrink-0">
       ${S.arrange ? pill(false, 'hidden', 'eye-off', 'Hidden beans', `${hid} hidden`, '', false)
@@ -376,8 +376,8 @@ function recipeView() {
       <div class="flex items-center gap-5">
         <div class="w-20 shrink-0">${b.odds ? jar('w-20 h-24') : art(b)}</div>
         <div class="min-w-0">
-          <h2 class="text-3xl font-semibold truncate">${esc(b.name)}</h2>
-          <p class="text-lg text-stone-500 mt-1 flex items-center gap-2 min-w-0">${mIcon(S.method, 'w-6 h-6')}<span class="truncate">${esp ? 'Espresso' : 'Filter on the Hario Switch'}</span></p>
+          <h2 class="text-3xl font-semibold truncate" data-fit>${esc(b.name)}</h2>
+          <p class="text-lg text-stone-500 mt-1 flex items-center gap-2 min-w-0">${mIcon(S.method, 'w-6 h-6')}<span class="truncate" data-fit>${esp ? 'Espresso' : 'Filter, Hario Switch'}</span></p>
         </div>
         <button class="${oB} h-16 text-xl ml-auto px-5 shrink-0" data-a="rec-edit">${icon('pencil', 'w-6 h-6')}Edit</button>
       </div>
@@ -470,6 +470,15 @@ function logView() {
     </div>`);
 }
 
+/** Code and section the server will assign on freeze (mirrors kiosk/logic.py next_code and assign_section). */
+function freezePreview(all) {
+  const nums = all.map((b) => /^B(\d+)$/.exec(b.code)).filter(Boolean).map((m) => +m[1]);
+  const code = 'B' + String(Math.max(0, ...nums) + 1).padStart(2, '0');
+  const sections = (D.settings && D.settings.sections) || [], used = {};
+  all.filter((b) => b.kind === 'frozen' && b.section && b.total_bags > 0).forEach((b) => { used[b.section] = (used[b.section] || 0) + 1; });
+  const section = sections.find((s) => !used[s]) ?? sections.reduce((a, s) => (used[s] < used[a] ? s : a), sections[0]) ?? null;
+  return { code, section };
+}
 function freezeView() {
   const b = S.bean, z = S.fz, sz = SIZE(), used = z.n18 * sz.esp + z.n15 * sz.fil, left = z.grams - used;
   return shell(`
@@ -478,8 +487,9 @@ function freezeView() {
         <div class="w-44">${art(b)}</div>
         <h2 class="text-4xl font-semibold mt-4">Move ${esc(b.name)} to the freezer</h2>
         <div class="mt-6 w-full rounded-3xl bg-white border border-stone-200 p-6 text-left">
-          <div class="text-lg text-stone-500">After freezing</div>
-          <div class="text-2xl text-stone-700 mt-2 flex items-center gap-3">${icon('pencil-line', 'w-7 h-7 shrink-0')}<span>The new code and section show next</span></div>
+          <div class="text-lg text-stone-500">Write on each bag</div>
+          <div class="text-6xl font-semibold tracking-wide mt-1" data-fz-code>${esc(z.code)}</div>
+          ${z.section ? `<div class="text-xl text-stone-600 mt-3 flex items-center gap-2" data-fz-section>${icon('box', 'w-6 h-6')}Put them in section ${esc(z.section)}</div>` : ''}
         </div>
       </div>
       <div class="flex flex-col gap-4">
@@ -993,7 +1003,7 @@ async function act(a, el) {
       const res = await POST('/brews', body);
       await refresh(); reset(); toast(res.message || 'Saved'); return false;
     }
-    case 'freeze': { const g = S.bean.shelf_grams || 0; S.fz = { grams: g, n18: Math.floor(g / SIZE().esp), n15: 0, toJar: true }; S.view = 'freeze'; break; }
+    case 'freeze': { const g = S.bean.shelf_grams || 0; await loadAll(); S.fz = { grams: g, n18: Math.floor(g / SIZE().esp), n15: 0, toJar: true, ...freezePreview(S.all) }; S.view = 'freeze'; break; }
     case 'fz-jar': S.fz.toJar = !S.fz.toJar; break;
     case 'fz-save': {
       const z = S.fz; S.busy = true; render();

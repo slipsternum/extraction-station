@@ -1,7 +1,7 @@
 // Quick mode (before 08:30) and the empty first-run Home.
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, seed, launch, newPage, shot, assertNoScroll, assertCopy, box, client } from './lib.mjs';
+import { startServer, seed, launch, newPage, shot, assertNoScroll, assertCopy, assertFits, box, client } from './lib.mjs';
 
 describe('quick mode', () => {
   let srv, browser, page, ids;
@@ -20,7 +20,7 @@ describe('quick mode', () => {
     await page.locator('[data-a=quick-toggle]').click();
     assert.equal((await box(page, '[data-header]')).height, hq);
     await page.locator('[data-a=quick-toggle]').click();
-    await assertNoScroll(page, 'home-quick'); await assertCopy(page, 'home-quick');
+    await assertNoScroll(page, 'home-quick'); await assertCopy(page, 'home-quick'); await assertFits(page, 'home-quick');
     await shot(page, 'home-quick');
   });
 

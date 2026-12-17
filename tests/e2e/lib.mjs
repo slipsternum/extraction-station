@@ -128,6 +128,12 @@ export async function assertNoScroll(page, label) {
   for (const d of m.dialogs) assert.ok(d.sh <= m.ih && d.sh <= d.ch, `${label}: dialog content ${d.sh} > viewport ${m.ih}`);
 }
 
+/** Header titles and subtitles marked data-fit show in full (no ellipsis). */
+export async function assertFits(page, label) {
+  const cut = await page.locator('[data-fit]').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent.trim()));
+  assert.deepEqual(cut, [], `${label}: truncated text`);
+}
+
 /** Copy rules: no dot-joined status text, no emoji, icons are lucide or the two method icons. */
 export async function assertCopy(page, label) {
   const r = await page.evaluate(() => ({ text: document.body.innerText, stray: [...document.querySelectorAll('i[data-lucide]')].length }));
