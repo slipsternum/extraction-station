@@ -1,0 +1,18 @@
+@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url('../fonts/inter-latin-400-normal.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:500;font-display:swap;src:url('../fonts/inter-latin-500-normal.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:600;font-display:swap;src:url('../fonts/inter-latin-600-normal.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:700;font-display:swap;src:url('../fonts/inter-latin-700-normal.woff2') format('woff2')}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body{-webkit-tap-highlight-color:transparent}
+.bag:active>.inner{transform:scale(.97)}.inner{transition:transform .15s}
+.ph{opacity:.25;border-style:dashed!important}
+.ghost{position:fixed;z-index:60;pointer-events:none;margin:0;box-shadow:0 25px 50px -12px rgba(0,0,0,.3);transition:none}
+@keyframes popin{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}.popin{animation:popin .25s ease-out}
+@keyframes pulse2{0%,100%{opacity:1}50%{opacity:.4}}.blink{animation:pulse2 1.2s infinite}
+@keyframes scan{0%{top:12%}100%{top:84%}}.scanline{animation:scan 1.4s ease-in-out infinite alternate}
+@keyframes wig{0%,100%{transform:rotate(-.6deg)}50%{transform:rotate(.6deg)}}.wiggle{animation:wig .35s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.blink,.scanline,.wiggle,.popin{animation:none}}

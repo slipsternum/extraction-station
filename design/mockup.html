@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coffee stash kiosk</title>
+<meta name="claude:search" content="A minimal light-themed coffee kiosk mock-up for an iPad beside an espresso machine. Tap a coffee bag illustration, pick espresso or filter, see the brew settings, then log the shot by voice or by hand with written feedback. Includes mock camera flows for scanning a bag and adding new beans. Like a simple coffee bean inventory and brew log app.">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{brew:{50:'#F7F1EB',100:'#EFE3D7',200:'#DCC4AC',500:'#8B5A3C',600:'#7A4B2F',700:'#5E3923'}},fontFamily:{sans:['Inter','system-ui','sans-serif']}}}}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{-webkit-tap-highlight-color:transparent}
+.bag:active>.inner{transform:scale(.97)}.inner{transition:transform .15s}
+.ph{opacity:.25;border-style:dashed!important}
+.ghost{position:fixed;z-index:60;pointer-events:none;margin:0;box-shadow:0 25px 50px -12px rgba(0,0,0,.3);transition:none}
+@keyframes popin{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}.popin{animation:popin .25s ease-out}
+@keyframes pulse2{0%,100%{opacity:1}50%{opacity:.4}}.blink{animation:pulse2 1.2s infinite}
+@keyframes scan{0%{top:12%}100%{top:84%}}.scanline{animation:scan 1.4s ease-in-out infinite alternate}
+@keyframes wig{0%,100%{transform:rotate(-.6deg)}50%{transform:rotate(.6deg)}}.wiggle{animation:wig .35s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.blink,.scanline,.wiggle,.popin{animation:none}}
+</style>
+</head>
+<body class="bg-stone-50 text-stone-900 font-sans antialiased">
+<div id="app" class="min-h-screen max-w-6xl mx-auto px-8 py-6"><p class="text-stone-500">Loading…</p></div>
+<div id="toast" class="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 hidden rounded-full bg-stone-900 text-white text-xl px-8 py-5 shadow-lg"></div>
+
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script>
+{
+const TWO='grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] gap-10';
+function find0(id){return beans.find(b=>b.id===id);}
+const beans = [
+  {id:'B07', name:'Ethiopia Guji', notes:['Blueberry','Jasmine'], color:'#6B5B95', doses:6, sec:'A1', esp:{grind:14,dose:18,yield:40,time:30,temp:93}, fil:{grind:58,dose:18,yield:290,time:180,temp:96}},
+  {id:'B08', name:'Colombia Huila', notes:['Red apple','Panela'], color:'#C0533A', doses:5, sec:'A2', esp:{grind:15,dose:18,yield:38,time:28,temp:93}, fil:{grind:60,dose:18,yield:288,time:170,temp:95}},
+  {id:'B05', name:'Brazil Cerrado', notes:['Chocolate','Hazelnut'], color:'#7A4B2F', doses:8, sec:'A3', esp:{grind:18,dose:18,yield:36,time:27,temp:90}, fil:{grind:64,dose:18,yield:280,time:160,temp:92}},
+  {id:'B09', name:'Kenya Nyeri', notes:['Blackcurrant','Grapefruit'], color:'#9E2B4A', doses:4, sec:'B1', esp:{grind:13,dose:18,yield:42,time:31,temp:94}, fil:{grind:56,dose:18,yield:300,time:190,temp:97}},
+  {id:'B06', name:'Guatemala', notes:['Caramel','Plum'], color:'#C58B3B', doses:2, sec:'B2', esp:{grind:16,dose:18,yield:36,time:29,temp:92}, fil:{grind:62,dose:18,yield:285,time:165,temp:94}},
+  {id:'B10', name:'Panama Geisha', notes:['Bergamot','Peach'], color:'#4E8C7A', doses:2, sec:'B3', esp:{grind:13,dose:18,yield:45,time:32,temp:94}, fil:{grind:57,dose:15,yield:250,time:180,temp:96}},
+  {id:'B04', name:'Rwanda Huye', notes:['Red grape','Black tea'], color:'#8C6A9E', doses:0, emptyDays:12, sec:'C2', hidden:true, esp:{grind:15,dose:18,yield:38,time:28,temp:93}, fil:{grind:60,dose:18,yield:288,time:170,temp:95}},
+  {id:'B03', name:'Honduras Marcala', notes:['Milk chocolate','Orange'], color:'#A0522D', doses:0, emptyDays:3, sec:'C1', esp:{grind:16,dose:18,yield:37,time:28,temp:92}, fil:{grind:61,dose:18,yield:285,time:170,temp:94}},
+  {id:'B02', name:'Costa Rica Tarrazu', notes:['Honey','Apricot'], color:'#B8860B', doses:0, emptyDays:26, hidden:true, autoHidden:true, sec:'—', esp:{grind:15,dose:18,yield:38,time:28,temp:93}, fil:{grind:59,dose:18,yield:288,time:170,temp:95}},
+  {id:'B01', name:'Ethiopia Yirgacheffe', notes:['Lemon','Jasmine'], color:'#7B6CA8', doses:0, emptyDays:51, hidden:true, autoHidden:true, sec:'—', esp:{grind:13,dose:18,yield:42,time:30,temp:94}, fil:{grind:57,dose:18,yield:295,time:180,temp:96}},
+  {id:'S01', name:'Sumatra', notes:['Cedar','Cocoa'], color:'#3F4A3C', doses:3, sec:'Shelf', fresh:true, esp:{grind:17,dose:18,yield:34,time:26,temp:90}, fil:{grind:65,dose:18,yield:280,time:160,temp:92}}
+];
+const switchSteps=(w)=>{const b=Math.round(w*0.2/5)*5, m=Math.round(w*0.55/5)*5;return [
+  {at:0,valve:'close',add:b,total:b,label:'Bloom'},
+  {at:45,add:m-b,total:m},
+  {at:75,add:w-m,total:w},
+  {at:105,valve:'open',label:'Drain'},
+  {at:165,label:'Done'}];};
+beans.forEach(b=>{if(b.fil.dose===18){b.fil.dose=15;b.fil.yield=Math.round(b.fil.yield*15/18/5)*5;}b.fil.steps=switchSteps(b.fil.yield);b.last=b.last||'esp';b.shop=true;['esp','fil'].forEach(m=>{b[m].dialled=b[m].dialled!==false;});});
+find0('B10').esp.dialled=false;find0('B10').fil.dialled=false;find0('B10').fil.was=55;find0('B10').fil.why='Bitter finish, going coarser';find0('B10').esp.was=14;find0('B10').esp.why='Sour yesterday, going finer';
+find0('B09').last='fil';
+find0('B06').keep=true;
+const ROASTER={B07:'Sample Roasters',B08:'Nylon',B05:'Common Man',B09:'Nylon',B06:'Tiong Hoe',B10:'Sample Roasters',B04:'Common Man',B03:'Tiong Hoe',B02:'Nylon',B01:'Sample Roasters',S01:'Common Man'};
+beans.forEach(b=>{b.roaster=ROASTER[b.id]||'';b.emptyDays=b.emptyDays||0;if(!b.fresh&&!b.sizes)b.sizes={18:b.doses};});
+find0('B07').sizes={18:4,15:2};find0('B08').sizes={18:3,15:2};find0('B09').sizes={18:1,15:3};find0('B10').sizes={18:2,15:0};find0('S01').grams=190;
+const sizeList=b=>Object.entries(b.sizes||{}).filter(([g,n])=>n>0).sort((x,y)=>y[0]-x[0]);
+const SIZE={esp:18,fil:15};
+// a size you used to have that has now run out (key kept at 0)
+const sizeOut=b=>{if(b.fresh||!b.sizes||!b.doses)return null;const m=['esp','fil'].find(m=>b.sizes[SIZE[m]]===0);return m||null;};
+const chips=(ns,sz='text-lg')=>ns.map(n=>{const [bg,fg]=noteTone(n);return `<span class="rounded-full px-3 py-1 ${sz} font-medium whitespace-nowrap" style="background:${bg};color:${fg}">${esc(n)}</span>`;}).join('');
+function stockTiles(b){
+  if(b.fresh)return `<div class="mt-5 rounded-3xl bg-white border border-stone-200 px-6 py-4 text-left w-full"><div class="text-lg text-stone-500 flex items-center gap-2">${icon('package','w-5 h-5')}On the shelf</div><div class="text-4xl font-semibold tabular-nums mt-1">${b.grams||0} g</div></div>`;
+  const tile=m=>{const n=b.sizes[SIZE[m]];const out=n===0;return `<div class="rounded-3xl border px-5 py-4 text-left ${out?'border-amber-300 bg-amber-50':'border-stone-200 bg-white'}">
+    <div class="text-lg flex items-center gap-2 ${out?'text-amber-800':'text-stone-500'}">${mIcon(m,'w-6 h-6')}${mName(m)} bags</div>
+    <div class="flex items-baseline gap-2 mt-1"><span class="text-4xl font-semibold tabular-nums">${n==null?0:n}</span><span class="text-lg text-stone-500">× ${SIZE[m]} g</span></div>
+    ${out?`<div class="text-base text-amber-800 mt-1">Run out</div>`:''}</div>`;};
+  return `<div class="mt-5 grid grid-cols-3 gap-3 w-full">${tile('esp')}${tile('fil')}
+    <div class="rounded-3xl border border-stone-200 bg-white px-5 py-4 text-left"><div class="text-lg text-stone-500 flex items-center gap-2">${icon('snowflake','w-5 h-5')}Freezer</div><div class="text-4xl font-semibold mt-1">${b.sec}</div><div class="text-base text-stone-500 mt-1">Code ${b.id}</div></div></div>`;
+}
+// which bag to take: the recipe's dose if there is one, else the nearest size left
+function bagFor(b,m){if(b.fresh||b.odds)return null;const want=b[m].dose,L=sizeList(b);if(!L.length)return null;const hit=L.find(([g])=>+g===want);if(hit)return {g:+hit[0],n:hit[1],swap:false};const [g,n]=L.sort((x,y)=>Math.abs(x[0]-want)-Math.abs(y[0]-want))[0];return {g:+g,n,swap:true};}
+function takeBox(b,m){const t=bagFor(b,m);if(!t)return '';
+  return `<div class="rounded-3xl border px-6 py-4 flex items-center gap-4 ${t.swap?'border-amber-300 bg-amber-50':'border-stone-200 bg-white'}">
+    <span class="${t.swap?'text-amber-700':'text-brew-600'}">${icon('snowflake','w-8 h-8')}</span>
+    <div class="flex-1 min-w-0"><div class="text-2xl font-semibold">Take ${t.g===18?'an':'a'} ${t.g} g bag</div>${t.swap?`<div class="text-lg text-amber-800">No ${b[m].dose} g bags left</div>`:''}</div>
+    <span class="rounded-full bg-stone-100 px-4 py-1.5 text-lg tabular-nums">${t.n} left</span></div>`;}
+function useBag(b,m){const prev={doses:b.doses,sizes:{...b.sizes}};if(b.fresh){b.grams=Math.max(0,(b.grams||0)-b[m].dose);return prev;}const t=bagFor(b,m);if(t){b.sizes[t.g]--;b.doses=Math.max(0,b.doses-1);}return prev;}
+const nextCode=()=>'B'+String(Math.max(...beans.filter(b=>/^B\d+$/.test(b.id)).map(b=>+b.id.slice(1)))+1).padStart(2,'0');
+const odds={name:'Odds and ends',notes:['Mixed leftovers'],color:'#A8A29E',fresh:true,odds:true,
+  bits:[{id:'B05',g:22},{id:'B08',g:17},{id:'B09',g:14},{id:'B06',g:11}],
+  esp:{grind:15,dose:18,yield:36,time:28,temp:92},fil:{grind:60,dose:18,yield:280,time:170,temp:94}};
+odds.fil.dose=15;odds.fil.yield=240;odds.fil.steps=switchSteps(240);
+const oddsGrams=()=>odds.bits.reduce((a,x)=>a+x.g,0);
+odds.no=2; odds.daysLeft=6; odds.cap=150;
+const jarWarn=()=>odds.daysLeft<=7;
+const jarDate=()=>{const d=new Date(2026,11,15+odds.daysLeft);return d.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];};
+const CFG={quickUntil:8*60+30, lowAt:2, autoHide:7, jarDays:60,
+  rem:[{id:'backflush',name:'Backflush the machine',ic:'droplets',every:7,ago:8},
+       {id:'clean',name:'Clean the grinder',ic:'brush',every:21,ago:12},
+       {id:'screen',name:'Clean the shower screen',ic:'shower-head',every:14,ago:3},
+       {id:'descale',name:'Descale the boiler',ic:'flask-conical',every:60,ago:41},
+       {id:'water',name:'Change the water filter',ic:'filter',every:60,ago:20}]};
+const cutoff=()=>fmt2(CFG.quickUntil);
+const isLow=b=>!b.fresh&&b.doses<=CFG.lowAt;
+const due=()=>CFG.rem.filter(r=>!r.snooze&&r.ago>=r.every);
+function autoHide(){beans.forEach(b=>{if(!b.fresh&&b.doses===0&&!b.keep&&!b.ordered&&!b.hidden&&b.emptyDays>=CFG.autoHide){b.hidden=true;b.autoHidden=true;}});}
+const usage={B05:31,B07:24,B08:19,B09:12,B06:9,B10:6,S01:4};
+const S = {arrange:false, dragId:null, view:'home', bean:null, method:null, log:null, heard:'', filled:[], listening:false, cam:null,
+  morning:(()=>{const d=new Date();return d.getHours()*60+d.getMinutes()<CFG.quickUntil;})(), dashTab:'stats', beanFilter:'all', from:null,
+  reorder:false, zero:0, zeroDraft:0, cleaned:'3 Dec', add:null};
+const G=(v)=>v+S.zero;
+const app = document.getElementById('app');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icon = (n, c='w-5 h-5') => `<i data-lucide="${n}" class="${c}"></i>`;
+const find = (id) => beans.find((b) => b.id === id);
+const fmt2 = (s) => Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const fmt = (s) => s >= 60 ? Math.floor(s/60) + ':' + String(s%60).padStart(2,'0') : s + ' s';
+
+const bag = (b, size='w-full') => `
+<svg viewBox="0 0 120 150" class="${size}" aria-hidden="true">
+  <path d="M22 14 h76 l8 120 q0 8 -8 8 h-76 q-8 0 -8 -8 z" fill="#EDE4DA"/>
+  <path d="M22 14 h76 l2 22 h-80 z" fill="#E2D6C8"/>
+  <rect x="26" y="22" width="68" height="4" rx="2" fill="#CDBDAA"/>
+  <rect x="30" y="52" width="60" height="62" rx="8" fill="${b.color}"/>
+  <circle cx="60" cy="74" r="10" fill="#fff" opacity=".9"/>
+  <path d="M60 66 q-4 8 0 16 q4 -8 0 -16" fill="${b.color}"/>
+  <rect x="40" y="92" width="40" height="5" rx="2.5" fill="#fff" opacity=".85"/>
+  <rect x="46" y="101" width="28" height="4" rx="2" fill="#fff" opacity=".55"/>
+</svg>`;
+
+const btn = 'inline-flex items-center justify-center gap-2 rounded-xl text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brew-500 focus-visible:ring-offset-2 disabled:opacity-40';
+const pB = btn + ' bg-brew-600 text-white hover:bg-brew-700 px-8 font-semibold rounded-3xl';
+const primary = pB + ' h-28 text-3xl';
+const oB = btn + ' border border-stone-200 bg-white hover:bg-stone-100 px-6 rounded-3xl';
+const outline = oB + ' h-24 text-2xl';
+const ghostIcon = btn + ' h-20 w-20 rounded-3xl border border-stone-200 bg-white hover:bg-stone-100';
+const stepBtn = btn + ' h-16 w-16 shrink-0 rounded-2xl border border-stone-200 bg-stone-50 hover:bg-stone-100 active:bg-brew-100 text-stone-700';
+
+function undoToast(msg,fn){const t=document.getElementById('toast');t.innerHTML='';t.append(msg+'  ');const u=document.createElement('button');u.textContent='Undo';u.className='ml-3 font-semibold text-brew-200 underline';u.onclick=()=>{fn();t.classList.add('hidden');render();};t.append(u);t.classList.remove('hidden');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.add('hidden'),5000);}
+// Method icons: espresso cup and V60 dripper
+function mIcon(m,cls='w-6 h-6'){
+  const a=`class="${cls} shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`;
+  return m==='esp'
+    ?`<svg ${a}><path d="M4 10h12v3a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 11h1.5a2 2 0 0 1 0 4H15.5"/><path d="M3 21h15"/><path d="M8 3.5c-.6.9.6 1.6 0 2.5M12 3.5c-.6.9.6 1.6 0 2.5"/></svg>`
+    :`<svg ${a}><path d="M3 5h15l-5 8.5H8z"/><path d="M18 6.5h1.6a1.6 1.6 0 0 1 0 3.2H16.6"/><path d="M8.5 13.5v2h4v-2"/><path d="M4.5 18.5h12"/><path d="M10.5 19.5v1.5"/></svg>`;
+}
+const mName=m=>m==='esp'?'Espresso':'Filter';
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.remove('hidden');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.add('hidden'),2200);}
+
+// Big plus/minus control. obj = 'log' | 'add' | 'zero'
+function getVal(o,k){
+  if(o==='log')return +S.log[k]; if(o==='add')return S.add.g; if(o==='fz')return S.fz[k]; if(o==='zero')return S.zeroDraft;
+  if(o==='rec')return k==='grind'?G(S.draft[k]):+S.draft[k];
+  if(o==='cfg'){if(k==='quick.at')return CFG.quickUntil;if(k.startsWith('rem.'))return CFG.rem[k.split('.')[1]].every;return CFG[k];}
+  if(o==='st'){const [i,f]=k.split('.');return +S.draft.steps[i][f];}
+}
+function setVal(o,k,v){
+  if(o==='log'){v=Math.max(0,v);const prev=+S.log[k];S.log[k]=v;if(k==='grind'&&+S.log.next===prev)S.log.next=v;S.filled=S.filled.filter(x=>x!==k);}
+  if(o==='add'){S.add.g=Math.max(1,v);}
+  if(o==='fz'){S.fz[k]=Math.max(0,v);}
+  if(o==='cfg'){if(k==='quick.at')CFG.quickUntil=Math.max(0,Math.min(23*60+45,v));else if(k.startsWith('rem.'))CFG.rem[k.split('.')[1]].every=Math.max(1,v);else CFG[k]=Math.max(k==='lowAt'?0:1,v);}
+  if(o==='zero'){S.zeroDraft=Math.max(-20,Math.min(40,v));}
+  if(o==='rec'){v=Math.max(0,v);if(k==='grind')S.draft.grind=v-S.zero;else S.draft[k]=v;
+    if(k==='yield'&&S.draft.steps){const st=S.draft.steps.filter(x=>x.total!=null);if(st.length){st[st.length-1].total=v;fixSteps();}}}
+  if(o==='st'&&k.endsWith('.add')){const x=S.draft.steps[k.split('.')[0]];x.add=Math.max(0,v);let t=0;S.draft.steps.forEach(y=>{if(y.total!=null){t+=y.add;y.total=t;}});fixSteps();return;}
+  if(o==='st'){const [i,f]=k.split('.');const x=S.draft.steps[i];x[f]=Math.max(0,v);if(f==='at'){S.draft.steps.sort((p,q)=>p.at-q.at);S.stepSel=S.draft.steps.indexOf(x);}fixSteps();}
+}
+function fixSteps(){const d=S.draft;let prev=0;d.steps.forEach(x=>{if(x.total!=null){x.add=x.total-prev;prev=x.total;}else delete x.add;});if(prev)d.yield=prev;}
+const isEd=(o,k)=>S.editing&&S.editing.o===o&&S.editing.k===k;
+const numEl=(o,k,step,show,label,cls)=>isEd(o,k)
+  ?`<input data-edit data-o="${o}" data-k="${k}" inputmode="decimal" class="${cls} w-full min-w-0 bg-brew-50 rounded-2xl text-center focus:outline-none ring-2 ring-brew-500" value="${k.endsWith('.at')?fmt2(getVal(o,k)):getVal(o,k)}" aria-label="${label}">`
+  :`<span class="${cls} flex-1 self-stretch flex items-center justify-center cursor-ew-resize select-none" style="touch-action:none" data-scrub data-o="${o}" data-k="${k}" data-step="${step}" aria-label="${label}: tap to type, drag to change">${show}</span>`;
+function stepper(obj,k,label,val,unit,step,extra=''){
+  const show = typeof val==='string' ? val : k==='time'&&val>=60 ? fmt(val) : val+(unit?` <span class="text-2xl text-stone-400 font-medium">${unit}</span>`:'');
+  return `<div class="relative rounded-3xl bg-white border border-stone-200 p-4 ${S.filled.includes(k)?'ring-2 ring-brew-500':''} ${extra}">
+    <div class="text-lg text-stone-500 text-center">${label}</div>
+    <div class="flex items-center justify-between gap-2 mt-1">
+      <button class="${stepBtn}" data-a="step" data-o="${obj}" data-k="${k}" data-d="${-step}" aria-label="Less ${label}">${icon('minus','w-8 h-8')}</button>
+      ${numEl(obj,k,step,show,label,'text-5xl font-semibold tabular-nums h-16')}
+      <button class="${stepBtn}" data-a="step" data-o="${obj}" data-k="${k}" data-d="${step}" aria-label="More ${label}">${icon('plus','w-8 h-8')}</button>
+    </div></div>`;
+}
+
+function card(b){
+  const r=b[b.last], low=isLow(b), dim=S.reorder&&!low;
+  return `<div class="bag relative rounded-3xl bg-white border p-5 text-left cursor-pointer select-none ${S.reorder&&low?'border-red-300 ring-2 ring-red-200':'border-stone-200 hover:border-brew-200 hover:shadow-sm'} ${dim?'opacity-30 grayscale pointer-events-none':''}" style="touch-action:${S.arrange?'none':'manipulation'}" role="button" tabindex="0" data-a="${S.reorder?'noop':'open'}" data-card data-flip="${b.id}" data-id="${b.id}">
+      ${S.arrange?`<button class="${btn} absolute -top-3 -right-3 z-10 h-14 w-14 rounded-full bg-stone-900 text-white shadow-lg" data-a="hide" data-id="${b.id}" aria-label="Hide ${esc(b.name)}">${icon('eye-off','w-7 h-7')}</button>`:''}
+      <div class="inner ${S.arrange?'wiggle':''}">
+      <div class="relative">
+        ${S.reorder&&low?qrSvg(b.id,'w-full h-36'):bag(b,'w-full h-36')}
+          ${S.reorder||S.arrange?'':(()=>{
+        let pill='';
+        if(b.doses===0&&!b.fresh)pill=`<span class="rounded-full px-3 py-1 text-base font-medium bg-red-100 text-red-700 flex items-center gap-1.5">${b.keep?icon('pin','w-4 h-4')+'Empty, kept':'Empty'}</span>`;
+        else{const dial=['esp','fil'].filter(x=>!b[x].dialled);if(dial.length)pill=`<span class="rounded-full pl-3 pr-2 py-1 text-base font-medium bg-amber-100 text-amber-800 flex items-center gap-1.5 whitespace-nowrap">Dialling in${dial.map(x=>mIcon(x,'w-5 h-5')).join('')}</span>`;}
+        return pill?`<span class="absolute bottom-1 left-1">${pill}</span>`:'';})()}
+        ${S.reorder?'':`<span class="absolute top-1 right-1 flex items-center gap-1.5">${sizeOut(b)?`<span class="h-10 w-10 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center" aria-label="No ${mName(sizeOut(b)).toLowerCase()} bags left">${icon('triangle-alert','w-5 h-5')}</span>`:''}<span class="rounded-full text-lg font-semibold px-4 h-10 flex items-center ${low?'bg-red-100 text-red-700':'bg-brew-50 text-brew-700'}">${b.fresh?'Fresh':b.doses}</span></span>`}
+      </div>
+      <div class="mt-3 text-2xl font-semibold truncate">${esc(b.name)}</div>
+      <div class="h-8 mt-1 flex items-center gap-1.5 overflow-hidden">${(()=>{
+        if(S.reorder&&low)return `<span class="text-lg text-red-700 flex items-center gap-2">${icon('scan-qr-code','w-5 h-5')}Scan to reorder</span>`;
+        if(S.arrange)return `<span class="text-lg text-stone-500 flex items-center gap-2">${icon('grip','w-5 h-5')}Drag to move</span>`;
+        if(S.morning)return `<span class="text-xl text-brew-700 font-medium flex items-center gap-2">${mIcon(b.last,'w-6 h-6')}Grind ${G(r.grind)}</span>`;
+        return b.notes.map(n=>{const [bg,fg]=noteTone(n);return `<span class="min-w-0 truncate rounded-full px-2.5 py-0.5 text-sm font-medium" style="background:${bg};color:${fg}">${esc(n)}</span>`;}).join('');})()}</div>
+      </div>
+    </div>`;
+}
+
+function remTile(r){
+  const over=r.ago-r.every;
+  return `<div class="rounded-3xl border border-amber-300 bg-amber-50 p-5 flex flex-col${S.reorder||S.arrange?' opacity-30 grayscale pointer-events-none':''}" data-flip="rem-${r.id}">
+    <div class="h-36 flex items-center justify-center text-amber-700">${icon(r.ic,'w-20 h-20')}</div>
+    <div class="mt-3 text-2xl font-semibold truncate">${r.name}</div>
+    <div class="text-lg text-amber-800">${over===0?'Due today':`Due ${over} ${over===1?'day':'days'} ago`}</div>
+    <div class="grid grid-cols-2 gap-2 mt-3">
+      <button class="${pB} h-14 text-lg px-3" data-a="rem-done" data-id="${r.id}">${icon('check','w-5 h-5')}Done</button>
+      <button class="${oB} h-14 text-lg px-3" data-a="rem-later" data-id="${r.id}">Tomorrow</button>
+    </div>
+  </div>`;
+}
+
+function home(){
+  const vis=beans.filter(b=>!b.hidden), hid=beans.length-vis.length;
+  const total = vis.filter(b=>!b.fresh).reduce((a,b)=>a+b.doses,0);
+  const low = vis.filter(isLow).length;
+  const off=S.reorder||S.arrange?' opacity-30 pointer-events-none':'';
+  const pill=(on,a,ic,title,sub,tone,dis)=>`<button class="${btn} h-20 w-56 px-5 rounded-3xl border text-xl ${on?tone:'border-stone-200 bg-white text-stone-600 hover:bg-stone-100'}${dis?off:''}" data-a="${a}" aria-pressed="${on}" ${dis&&(S.reorder||S.arrange)?'disabled':''}>${icon(ic,'w-8 h-8')}<span class="text-left leading-tight whitespace-nowrap">${title}<span class="block text-sm text-stone-500 font-normal">${sub}</span></span></button>`;
+  return `
+  <header class="flex items-center justify-between mb-6 gap-4 h-20">
+    <div class="min-w-0">
+      <h1 class="text-4xl font-semibold tracking-tight whitespace-nowrap truncate">${S.morning?'Good morning':'Pick a coffee'}</h1>
+      <p class="text-xl text-stone-500 mt-1 whitespace-nowrap truncate">${S.reorder?'Scan a code to reorder':S.arrange?'Drag to move, eye to hide':`${total} doses in the freezer`}</p>
+    </div>
+    <div class="flex gap-2 items-center shrink-0">
+      ${S.arrange?pill(false,'hidden','eye-off','Hidden beans',`${hid} hidden`,'',false)
+        :pill(S.reorder,low?'reorder':'noop','shopping-cart','Reorder',S.reorder?'Tap to finish':low?`${low} running low`:'Nothing low',low?'border-red-300 bg-red-50 text-red-700':'',!low)}
+      ${S.arrange?`<button class="${pB} h-20 w-56 text-2xl" data-a="arrange-done">${icon('check','w-8 h-8')}Done</button>`
+        :pill(S.morning,'morning','sunrise','Quick mode',`${S.morning?'On until':'Auto before'} ${cutoff()}`,'border-brew-500 bg-brew-50 text-brew-700',true)}
+      ${[['scan','scan-line','Scan'],['add','circle-plus','Add'],['dash','chart-column','Stats'],['prefs','settings','Settings']].map(([a,ic,l])=>`<button class="${btn} flex-col gap-1 h-20 w-20 rounded-3xl text-stone-600 hover:bg-stone-100${off}" data-a="${a}">${icon(ic,'w-8 h-8')}<span class="text-sm">${l}</span></button>`).join('')}
+    </div>
+  </header>
+  <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+    ${S.morning?'':due().map(remTile).join('')}
+    ${vis.map(card).join('')}
+    ${S.morning?'':`<button class="rounded-3xl border-2 border-dashed border-stone-300 p-5 text-left hover:bg-stone-100 flex flex-col${S.reorder||S.arrange?' opacity-30 grayscale pointer-events-none':''}" data-a="odds" data-flip="odds">
+      <span class="relative h-36 flex items-center justify-center">${jar('h-36')}${jarWarn()?`<span class="absolute top-1 right-1 h-10 w-10 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center" aria-label="Use soon">${icon('clock-alert','w-6 h-6')}</span>`:''}</span>
+      <span><span class="block mt-3 text-2xl font-semibold text-stone-600">Odds and ends <span class="text-stone-400 font-normal">Jar ${odds.no}</span></span><span class="h-10 mt-1 flex items-center gap-2"><span class="rounded-full px-3 py-1 text-base font-medium bg-stone-100 text-stone-600">${oddsGrams()} g</span><span class="rounded-full px-3 py-1 text-base font-medium flex items-center gap-1.5 ${jarWarn()?'bg-amber-100 text-amber-800':'bg-stone-100 text-stone-600'}">${icon('calendar','w-4 h-4')}${jarDate()}</span></span></span>
+    </button>`}
+  </div>`;
+}
+
+function hiddenView(){
+  const h=beans.filter(b=>b.hidden);
+  return shell(`<h2 class="text-4xl font-semibold text-center">Hidden beans</h2>
+    <p class="text-xl text-stone-500 text-center mt-2">Their history stays in the dashboard</p>
+    ${h.length?`<div class="grid grid-cols-4 gap-5 mt-8">${h.map(b=>`<div class="rounded-3xl bg-white border border-stone-200 p-5 flex flex-col"><div class="opacity-50 grayscale">${bag(b,'w-full h-32')}</div><div class="mt-3 text-2xl font-semibold">${esc(b.name)}</div><div class="text-lg text-stone-500">${b.fresh?'Fresh':b.doses+' doses'}</div><button class="${oB} h-16 text-xl mt-4 w-full" data-a="unhide" data-id="${b.id}">${icon('eye','w-6 h-6')}Show again</button></div>`).join('')}</div>`
+      :`<p class="text-2xl text-stone-400 text-center mt-10">Nothing hidden</p>`}`, false);
+}
+
+function shell(inner, back=true){
+  return `<div class="fixed inset-0 z-10 bg-stone-50 overflow-y-auto" role="dialog" aria-modal="true">
+    <div class="min-h-full max-w-6xl mx-auto px-8 py-6 flex flex-col">
+      <div class="flex justify-between h-20">
+        ${back?`<button class="${ghostIcon}" data-a="back" aria-label="Back">${icon('arrow-left','w-9 h-9')}</button>`:'<span></span>'}
+        <button class="${ghostIcon}" data-a="close" aria-label="Close">${icon('x','w-9 h-9')}</button>
+      </div>
+      <div class="flex-1 flex flex-col justify-center py-6">${inner}</div>
+    </div></div>`;
+}
+
+function planned(r){
+  return r.was!=null?`<div class="rounded-3xl bg-amber-50 border border-amber-200 px-6 py-4 text-xl text-amber-900 flex items-center gap-3">${icon('arrow-right-left','w-7 h-7 shrink-0')}<span><b>Grind ${G(r.grind)}</b> today (was ${G(r.was)}). ${esc(r.why||'')}</span></div>`:'';
+}
+
+function beanHead(b,w='w-52'){
+  return `<div class="flex flex-col items-center text-center">
+        <div class="${w}">${bag(b)}</div>
+        <h2 class="text-4xl font-semibold mt-4">${esc(b.name)}</h2>
+        <div class="flex flex-wrap justify-center gap-2 mt-3">${chips(b.notes,'text-xl')}</div>
+        ${b.odds?'':stockTiles(b)}
+      </div>`;
+}
+
+function pick(){
+  const b=S.bean;
+  if(S.morning){
+    const m=b.last, r=b[m], esp=m==='esp', other=esp?'fil':'esp';
+    const cells=[['Grind',G(r.grind)],['Dose',r.dose+' g'],[esp?'Out':'Water',r.yield+' g']];
+    return shell(`
+    <div class="${TWO} items-center">
+      ${beanHead(b)}
+      <div class="flex flex-col gap-5">
+        <p class="text-2xl text-stone-500 flex items-center gap-3">${mIcon((esp)?'esp':'fil','w-8 h-8')}${esp?'Espresso':'Filter on the Hario Switch'}, your usual for this bean</p>
+        <div class="grid grid-cols-3 gap-4">${cells.map((c,i)=>`<div class="rounded-3xl bg-white border ${i===0?'border-brew-500 ring-2 ring-brew-500':'border-stone-200'} py-5 text-center"><div class="text-5xl font-semibold">${c[1]}</div><div class="text-xl text-stone-500 mt-1">${c[0]}</div></div>`).join('')}</div>
+        ${planned(r)}
+        ${takeBox(b,m)}
+        <button class="${primary} w-full" data-a="quick">${icon('check','w-10 h-10')}Used one</button>
+        <div class="grid grid-cols-3 gap-4">
+          <button class="${oB} h-20 text-xl" data-a="method" data-m="${other}">${mIcon((esp)?'fil':'esp','w-7 h-7')}${esp?'Filter':'Espresso'}</button>
+          <button class="${oB} h-20 text-xl" data-a="log-now">${icon('mic','w-7 h-7')}With a note</button>
+          <button class="${oB} h-20 text-xl" data-a="full">${icon('sliders-horizontal','w-7 h-7')}Full</button>
+        </div>
+      </div>
+    </div>`, false);
+  }
+  return shell(`
+    <div class="${TWO} items-center">
+      ${beanHead(b)}
+      <div class="grid grid-cols-1 gap-5">
+        ${['esp','fil'].map(m=>`<button class="${oB} h-52 flex-col text-4xl font-semibold gap-3" data-a="method" data-m="${m}">${mIcon((m==='esp')?'esp':'fil','w-16 h-16')}${m==='esp'?'Espresso':'Filter'}<span class="flex items-center gap-2 text-xl font-normal"><span class="rounded-full bg-stone-100 px-4 py-1 text-stone-600">Grind ${G(b[m].grind)}</span>${b[m].dialled?'':`<span class="rounded-full bg-amber-100 px-4 py-1 text-amber-800">Dialling in</span>`}${!b.fresh&&b.sizes&&!b.sizes[SIZE[m]]&&b.doses?`<span class="rounded-full bg-amber-100 px-4 py-1 text-amber-800 flex items-center gap-1.5">${icon('triangle-alert','w-4 h-4')}No ${SIZE[m]} g bags</span>`:''}</span></button>`).join('')}
+        ${b.fresh?`<button class="${oB} h-20 text-xl" data-a="freeze">${icon('snowflake','w-7 h-7')}Move to freezer</button>`:''}
+      </div>
+    </div>`, false);
+}
+
+function mini(o,k,val,unit,step,label){
+  return `<div class="flex items-center gap-2 shrink-0">
+    <button class="${btn} h-14 w-14 rounded-2xl border border-stone-200 bg-stone-50 hover:bg-stone-100" data-a="step" data-o="${o}" data-k="${k}" data-d="${-step}" aria-label="Less ${label}">${icon('minus','w-6 h-6')}</button>
+    <div class="w-28 flex">${numEl(o,k,step,`${val}${unit?` <span class="text-lg text-stone-400 font-medium ml-1">${unit}</span>`:''}`,label,'text-3xl font-semibold tabular-nums h-14')}</div>
+    <button class="${btn} h-14 w-14 rounded-2xl border border-stone-200 bg-stone-50 hover:bg-stone-100" data-a="step" data-o="${o}" data-k="${k}" data-d="${step}" aria-label="More ${label}">${icon('plus','w-6 h-6')}</button>
+  </div>`;
+}
+function prefs(){
+  const row=(ic,title,sub,ctrl)=>`<div class="flex items-center gap-4 px-6 py-4 min-h-[6rem]"><span class="h-12 w-12 rounded-2xl bg-brew-50 text-brew-700 flex items-center justify-center shrink-0">${icon(ic,'w-7 h-7')}</span><div class="min-w-0 flex-1"><div class="text-xl font-semibold truncate">${title}</div>${sub?`<div class="text-lg text-stone-500 truncate">${sub}</div>`:''}</div>${ctrl}</div>`;
+  const group=(t,rows)=>`<section><h3 class="text-lg font-semibold text-stone-500 uppercase tracking-wide px-2 mb-2">${t}</h3><div class="rounded-3xl bg-white border border-stone-200 divide-y divide-stone-100">${rows.join('')}</div></section>`;
+  const rem=CFG.rem.map((r,i)=>{const left=r.every-r.ago,pct=Math.min(100,r.ago/r.every*100);return row(r.ic,r.name,`<span class="flex items-center gap-3 mt-1"><span class="h-2.5 w-40 rounded-full bg-stone-100 overflow-hidden"><span class="block h-full rounded-full ${left<=0?'bg-amber-500':'bg-brew-500'}" style="width:${pct}%"></span></span><span class="${left<=0?'text-amber-800':''}">${left<=0?(left<0?`Due ${-left} days ago`:'Due today'):`${left} days left`}</span></span>`,
+    `<div class="flex items-center gap-3"><span class="text-lg text-stone-500">Every</span>${mini('cfg','rem.'+i+'.every',r.every,'d',1,r.name+' every')}<button class="${oB} h-14 text-lg px-4" data-a="rem-done" data-id="${r.id}">${icon('check','w-5 h-5')}Done</button></div>`);});
+  return `<div class="fixed inset-0 z-10 bg-stone-50 overflow-y-auto" role="dialog" aria-modal="true"><div class="max-w-6xl mx-auto px-8 py-6">
+    <div class="flex items-center justify-between h-20">
+      <h2 class="text-4xl font-semibold">Settings</h2>
+      <button class="${ghostIcon}" data-a="close" aria-label="Close">${icon('x','w-9 h-9')}</button>
+    </div>
+    <div class="flex flex-col gap-6 mt-4">
+      <div class="grid grid-cols-2 gap-6 items-start">
+        ${group('Mornings',[row('sunrise','Quick mode','On until this time',mini('cfg','quick.at',cutoff(),'',15,'Quick mode until'))])}
+        ${group('Grinder',[row('crosshair','DF54 zero point',`Last set ${S.cleaned}`,`<button class="${oB} h-14 text-lg px-5" data-a="grinder">Set zero${icon('chevron-right','w-5 h-5')}</button>`)])}
+      </div>
+        ${group('Beans',[
+          row('shopping-cart','Running low at','Shows the reorder code',mini('cfg','lowAt',CFG.lowAt,'',1,'Running low at')),
+          row('eye-off','Hide empty bags after','If you haven\'t opened a reorder code',mini('cfg','autoHide',CFG.autoHide,'d',1,'Hide empty bags after')),
+          row('snowflake','Odds and ends use by','From the day a jar starts',mini('cfg','jarDays',CFG.jarDays,'d',5,'Jar use by')),
+          row('list','All beans',`${beans.filter(b=>b.hidden).length} of ${beans.length} hidden`,`<button class="${oB} h-14 text-lg px-5" data-a="manage">Manage${icon('chevron-right','w-5 h-5')}</button>`)])}
+        ${group('Reminders',[...rem,`<div class="px-6 py-4"><button class="${oB} h-14 text-lg w-full" data-a="rem-add">${icon('plus','w-5 h-5')}Add a reminder</button></div>`])}
+    </div>
+  </div></div>`;
+}
+
+function freeze(){
+  const b=S.bean,z=S.fz,used=z.n18*18+z.n15*15,left=z.grams-used,code=nextCode();
+  return shell(`
+    <div class="${TWO} items-start">
+      <div class="flex flex-col items-center text-center">
+        <div class="w-44">${bag(b)}</div>
+        <h2 class="text-4xl font-semibold mt-4">Move ${esc(b.name)} to the freezer</h2>
+        <div class="mt-6 w-full rounded-3xl bg-white border border-stone-200 p-6 text-left">
+          <div class="text-lg text-stone-500">Write on each bag</div>
+          <div class="text-6xl font-semibold tracking-wide mt-1">${code}</div>
+          <div class="text-xl text-stone-600 mt-3 flex items-center gap-2">${icon('box','w-6 h-6')}Put them in section C1</div>
+        </div>
+      </div>
+      <div class="flex flex-col gap-4">
+        ${stepper('fz','grams','Beans in the bag',z.grams,'g',5)}
+        <div class="grid grid-cols-2 gap-4">${stepper('fz','n18','Espresso bags, 18 g',z.n18,'',1)}${stepper('fz','n15','Filter bags, 15 g',z.n15,'',1)}</div>
+        <div class="rounded-3xl border px-6 py-4 text-xl flex items-center justify-between gap-3 ${left<0?'border-red-300 bg-red-50 text-red-700':'border-stone-200 bg-white text-stone-600'}">
+          <span>${left<0?`${-left} g short`:`${left} g left over`}</span>
+          ${left>0?`<button class="${btn} h-14 px-4 rounded-2xl border text-lg ${z.toJar?'border-brew-500 bg-brew-50 text-brew-700':'border-stone-200 bg-white'}" data-a="fz-jar" aria-pressed="${z.toJar}">${icon(z.toJar?'circle-check':'circle','w-6 h-6')}Into the odds jar</button>`:''}
+        </div>
+        <button class="${primary} w-full" data-a="fz-save" ${left<0||used===0?'disabled':''}>${icon('snowflake','w-9 h-9')}Freeze ${z.n18+z.n15} bags</button>
+      </div>
+    </div>`);
+}
+
+// Stacked-strata jar: each leftover bean is a coloured layer sized by grams
+function jar(h='h-80',labels=false){
+  const H=200, top=30, total=Math.max(oddsGrams(),1), cap=120; let y=top+H, out='';
+  const usable=H*Math.min(1,total/cap);
+  odds.bits.forEach((x,i)=>{const b=find(x.id), lh=usable*x.g/total; y-=lh;
+    out+=`<path d="M20 ${y} h120 v${lh} h-120 z" fill="${b.color}" opacity="${.55+.4*((i%2))}"/>`;
+    for(let k=0;k<Math.max(2,Math.round(x.g/4));k++){const cx=28+((k*37+i*19)%104), cy=y+4+((k*13)%Math.max(lh-8,1));out+=`<ellipse cx="${cx}" cy="${cy}" rx="4" ry="2.6" fill="#fff" opacity=".18" transform="rotate(${(k*47)%180} ${cx} ${cy})"/>`;}
+  });
+  return `<svg viewBox="0 0 160 250" class="${h}" aria-hidden="true">
+    <defs><clipPath id="jc${labels?1:0}"><path d="M20 30 h120 v190 q0 10 -10 10 h-100 q-10 0 -10 -10 z"/></clipPath></defs>
+    <g clip-path="url(#jc${labels?1:0})"><rect x="20" y="30" width="120" height="200" fill="#F5F5F4"/>${out}</g>
+    <path d="M20 30 h120 v190 q0 10 -10 10 h-100 q-10 0 -10 -10 z" fill="none" stroke="#D6D3D1" stroke-width="3"/>
+    <rect x="14" y="14" width="132" height="18" rx="6" fill="#D6D3D1"/>
+  </svg>`;
+}
+
+function oddsView(){
+  const total=oddsGrams();
+  return shell(`
+    <div class="${TWO} items-center">
+      <div class="flex items-end justify-center gap-8">
+        ${jar('h-[26rem]',true)}
+        <div class="pb-4"><div class="text-2xl text-stone-500">Jar ${odds.no}</div><div class="text-7xl font-semibold">${total} g</div><p class="text-2xl text-stone-500 mt-1">about ${Math.floor(total/18)} shots</p><p class="text-xl mt-4 rounded-full px-4 py-2 inline-flex items-center gap-2 ${jarWarn()?'bg-amber-100 text-amber-800':'bg-white border border-stone-200 text-stone-600'}">${icon('calendar','w-5 h-5')}Use by ${jarDate()}</p><p class="text-lg ${jarWarn()?'text-amber-800':'text-stone-500'} mt-2">${odds.daysLeft} days left</p></div>
+      </div>
+      <div class="flex flex-col gap-5">
+        <div class="grid grid-cols-2 gap-3">${odds.bits.map(x=>{const b=find(x.id);return `<div class="flex items-center gap-3 rounded-3xl bg-white border border-stone-200 p-3"><div class="w-14 shrink-0">${bag(b)}</div><div><div class="text-xl font-semibold leading-tight">${esc(b.name)}</div><div class="text-lg text-stone-500">${x.g} g</div></div></div>`;}).join('')}</div>
+        <div class="grid grid-cols-2 gap-4">
+          <button class="${pB} h-24 text-2xl" data-a="odds-brew" data-m="esp" ${total<15?'disabled':''}>${mIcon('esp','w-8 h-8')}Espresso</button>
+          <button class="${pB} h-24 text-2xl" data-a="odds-brew" data-m="fil" ${total<15?'disabled':''}>${mIcon('fil','w-8 h-8')}Filter</button>
+        </div>
+        <button class="${oB} h-16 text-xl" data-a="jar-new">${icon('archive-restore','w-6 h-6')}Bin the rest and start Jar ${odds.no+1}</button>
+        <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4">
+          <button class="${oB} h-24 text-2xl" data-a="odds-pick" ${total>=odds.cap?'disabled':''}>${icon('plus','w-8 h-8')}Add leftovers</button>
+          <button class="${oB} h-24 text-2xl ${S.listening?'border-brew-500 bg-brew-50':''}" data-a="odds-voice" aria-label="Add leftovers by voice">${S.listening?`<span class="blink text-brew-600">${icon('mic','w-9 h-9')}</span>`:icon('mic','w-9 h-9')}</button>
+        </div>
+      </div>
+    </div>`, false);
+}
+
+function oddsAdd(){
+  const A=S.add;
+  if(!A.id) return shell(`
+    <h2 class="text-4xl font-semibold text-center">Which bean is it from?</h2>
+    <div class="grid grid-cols-4 gap-4 mt-8">${beans.map(b=>`<button class="bag rounded-3xl bg-white border border-stone-200 p-4 hover:border-brew-200" data-a="odds-bean" data-id="${b.id}"><div class="h-28">${bag(b,'w-full h-28')}</div><div class="mt-2 text-xl font-semibold">${esc(b.name)}</div></button>`).join('')}</div>`);
+  const b=find(A.id);
+  return shell(`
+    <div class="${TWO} items-center">
+      ${beanHead(b,'w-44')}
+      <div class="flex flex-col gap-5">
+        ${stepper('add','g','How much',A.g,'g',1)}
+        <div class="grid grid-cols-4 gap-3">${[5,10,15,20].map(n=>`<button class="${oB} h-20 text-2xl ${A.g===n?'border-brew-500 bg-brew-50 text-brew-700':''}" data-a="odds-quickg" data-g="${n}">${n} g</button>`).join('')}</div>
+        <button class="${primary} w-full" data-a="odds-addsave">${icon('plus','w-9 h-9')}Add to the jar</button>
+      </div>
+    </div>`);
+}
+
+function qrSvg(seed,cls){
+  let cells='',s=[...seed].reduce((a,c)=>a+c.charCodeAt(0),0);
+  for(let y=0;y<21;y++)for(let x=0;x<21;x++){const f=(x<7&&y<7)||(x>13&&y<7)||(x<7&&y>13);const on=f?(Math.max(Math.abs((x%14)-3),Math.abs((y%14)-3))!==2):((x*7+y*13+x*y+s)%5<2);if(on)cells+=`<rect x="${x}" y="${y}" width="1" height="1"/>`;}
+  return `<svg viewBox="-2 -2 25 25" class="${cls} bg-white" fill="#1c1917" aria-label="QR code">${cells}</svg>`;
+}
+
+function miniStep(o,k,step,show,label){
+  return `<div class="relative flex items-center gap-1 rounded-2xl bg-white border border-stone-200 p-1">
+    <button class="${btn} h-12 w-12 shrink-0 rounded-xl bg-stone-50 hover:bg-stone-100 active:bg-brew-100" data-a="step" data-o="${o}" data-k="${k}" data-d="${-step}" aria-label="Less ${label}">${icon('minus','w-6 h-6')}</button>
+    ${numEl(o,k,step,show,label,'text-2xl font-semibold tabular-nums h-12')}
+    <button class="${btn} h-12 w-12 shrink-0 rounded-xl bg-stone-50 hover:bg-stone-100 active:bg-brew-100" data-a="step" data-o="${o}" data-k="${k}" data-d="${step}" aria-label="More ${label}">${icon('plus','w-6 h-6')}</button>
+  </div>`;
+}
+function seg(a,opts,cur){
+  return `<div class="grid gap-2" style="grid-template-columns:repeat(${opts.length},minmax(0,1fr))">${opts.map(([v,l])=>`<button class="${btn} h-16 rounded-2xl border text-xl ${cur===v?'border-brew-600 bg-brew-600 text-white':'border-stone-200 bg-white text-stone-700 hover:bg-stone-100'}" data-a="${a}" data-v="${v}">${l}</button>`).join('')}</div>`;
+}
+function editRecipe(){
+  const b=S.bean, d=S.draft, esp=S.method==='esp';
+  const head=`<div class="flex items-center justify-between h-20">
+      <div class="flex items-center gap-4 min-w-0"><div class="w-14 shrink-0">${b.odds?jar('w-14 h-16'):bag(b)}</div><div class="min-w-0"><h2 class="text-3xl font-semibold truncate flex items-center gap-2">${mIcon(S.method,'w-8 h-8')}${esp?'Espresso':'Filter'} recipe for ${esc(b.name)}</h2><p class="text-lg text-stone-500 truncate">Tap a number to type it, or drag it</p></div></div>
+      <div class="flex gap-3 shrink-0"><button class="${oB} h-20 w-40 text-2xl" data-a="rec-cancel">Cancel</button><button class="${pB} h-20 w-44 text-2xl" data-a="rec-save">${icon('check','w-8 h-8')}Save</button></div>
+    </div>`;
+  let body;
+  if(esp){
+    body=`<div class="grid grid-cols-3 gap-4 mt-6">
+      ${stepper('rec','grind','Grind',G(d.grind),'',1)}${stepper('rec','dose','Dose',d.dose,'g',1)}${stepper('rec','yield','Out',d.yield,'g',1)}
+      ${stepper('rec','time','Time',d.time,'s',1)}${stepper('rec','temp','Temp',d.temp,'°',1)}
+    </div>`;
+  } else {
+    const sel=Math.min(S.stepSel||0,d.steps.length-1), st=d.steps[sel];
+    const list=d.steps.map((x,i)=>`<button class="w-full h-16 grid grid-cols-[4.5rem_1.5rem_minmax(0,1fr)_5rem] items-center gap-3 px-4 rounded-2xl border text-left ${i===sel?'border-brew-600 bg-brew-50 ring-2 ring-brew-600':'border-stone-200 bg-white hover:bg-stone-100'}" data-a="st-sel" data-i="${i}">
+        <span class="text-2xl font-semibold tabular-nums text-stone-500">${fmt2(x.at)}</span>
+        <span class="h-4 w-4 rounded-full border-4 border-brew-600 ${x.total!=null?'bg-brew-600':'bg-white'} justify-self-center"></span>
+        <span class="text-xl truncate">${esc(x.label||'Pour')}</span>${x.valve?`<span class="ml-2 shrink-0 rounded-full px-3 py-0.5 text-base ${x.valve==='close'?'bg-stone-900 text-white':'bg-brew-100 text-brew-700'}">${x.valve==='close'?'Close':'Open'}</span>`:''}
+        <span class="text-2xl font-semibold tabular-nums text-right">${x.total==null?'':S.pourMode==='add'?'+'+x.add+' g':x.total+' g'}</span>
+      </button>`).join('');
+    body=`<div class="grid grid-cols-4 gap-4 mt-5">
+        ${stepper('rec','grind','Grind',G(d.grind),'',1)}${stepper('rec','dose','Dose',d.dose,'g',1)}${stepper('rec','temp','Temp',d.temp,'°',1)}
+        <div class="rounded-3xl bg-stone-100 p-4 flex flex-col items-center justify-center"><div class="text-lg text-stone-500">Water</div><div class="text-5xl font-semibold tabular-nums mt-1 h-16 flex items-center">${d.yield} <span class="text-2xl text-stone-400 font-medium ml-1">g</span></div></div>
+      </div>
+      <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6 mt-5 items-start">
+        <div class="flex flex-col gap-2">
+          ${seg('pour-mode',[['total','Scale total'],['add','Water added']],S.pourMode||'total')}
+          ${list}
+          <button class="${oB} h-16 text-xl w-full" data-a="st-add">${icon('plus','w-6 h-6')}Add step</button>
+        </div>
+        <div class="rounded-3xl bg-white border border-stone-200 p-5 flex flex-col gap-4">
+          <div class="flex items-center justify-between h-10"><span class="text-2xl font-semibold">Step ${sel+1}</span>
+            <button class="${btn} h-12 px-4 rounded-2xl text-lg text-stone-500 hover:text-red-700 hover:bg-red-50" data-a="st-del" data-i="${sel}" ${d.steps.length<2?'disabled':''}>${icon('trash-2','w-5 h-5')}Remove</button></div>
+          <div class="grid grid-cols-2 gap-4">
+            ${stepper('st',sel+'.at','Time',fmt2(st.at),'',5)}
+            ${st.total!=null?(S.pourMode==='add'?stepper('st',sel+'.add','Water to add',st.add,'g',5):stepper('st',sel+'.total','Scale total',st.total,'g',5)):`<button class="${oB} h-full min-h-[8rem] flex-col text-xl" data-a="st-pour" data-i="${sel}">${icon('plus','w-7 h-7')}Add a pour</button>`}
+          </div>
+          ${seg('st-valve',[['close','Close'],['open','Open'],['','No change']],st.valve||'')}
+          ${seg('st-label',[['Bloom','Bloom'],['Pour','Pour'],['Swirl','Swirl'],['Drain','Drain'],['Done','Done']],st.label||'Pour')}
+        </div>
+      </div>`;
+  }
+  return `<div class="fixed inset-0 z-10 bg-stone-50 overflow-y-auto" role="dialog" aria-modal="true"><div class="max-w-6xl mx-auto px-8 py-6">${head}${body}</div></div>`;
+}
+
+function settings(){
+  if(S.draft) return editRecipe();
+  const b=S.bean, r=b[S.method], esp=S.method==='esp';
+  const cells=esp?[['Grind',G(r.grind)],['Dose',r.dose+' g'],['Out',r.yield+' g'],['Time',fmt(r.time)],['Temp',r.temp+'°']]:[['Grind',G(r.grind)],['Dose',r.dose+' g'],['Water',r.yield+' g'],['Temp',r.temp+'°']];
+  const steps=esp?'':`
+      <ol class="text-left">
+        ${r.steps.map((st,i,a)=>`<li class="grid grid-cols-[6rem_3rem_1fr] min-h-[5.5rem]">
+          <span class="text-3xl font-semibold tabular-nums text-right pt-1 text-stone-500">${fmt2(st.at)}</span>
+          <span class="relative flex justify-center">
+            <span class="absolute w-1 bg-brew-200 ${i===0?'top-5':'top-0'} ${i===a.length-1?'h-5':'bottom-0'}"></span>
+            <span class="relative mt-2.5 h-6 w-6 rounded-full border-4 border-brew-600 ${st.total!=null?'bg-brew-600':'bg-stone-50'}"></span>
+          </span>
+          <span class="pb-8">
+            <span class="flex flex-wrap items-center gap-3">
+              ${st.total!=null?`<span class="text-4xl font-semibold tabular-nums">${st.total} g</span>`:''}
+              ${st.valve?`<span class="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xl font-medium ${st.valve==='close'?'bg-stone-900 text-white':'bg-brew-100 text-brew-700'}">${icon(st.valve==='close'?'circle-stop':'circle-play','w-5 h-5')}${st.valve==='close'?'Close':'Open'}</span>`:''}
+            </span>
+            <span class="flex items-center gap-2 mt-1">${st.label?`<span class="text-xl text-stone-500">${st.label}</span>`:''}${st.add?`<span class="rounded-full bg-stone-100 px-3 py-0.5 text-lg text-stone-600 tabular-nums">+${st.add} g</span>`:''}</span>
+          </span>
+        </li>`).join('')}
+      </ol>`;
+  const tiles=`<div class="grid grid-cols-2 gap-4">
+        ${cells.map((c,i)=>`<div class="rounded-3xl bg-white border border-stone-200 py-5 text-center ${esp&&i===cells.length-1?'col-span-2':''}"><div class="text-5xl font-semibold">${c[1]}</div><div class="text-xl text-stone-500 mt-1">${c[0]}</div></div>`).join('')}
+      </div>`;
+  return shell(`
+    <div class="${TWO} items-start">
+     <div class="flex flex-col gap-8">
+      <div class="flex items-center gap-6">
+        <div class="w-32 shrink-0">${b.odds?jar('w-32 h-40'):bag(b)}</div>
+        <div>
+          <h2 class="text-4xl font-semibold">${esc(b.name)}</h2>
+          <p class="text-2xl text-stone-500 mt-1 flex items-center gap-2">${mIcon(S.method,'w-7 h-7')}${esp?'Espresso':'Filter on the Hario Switch'}</p>
+        </div>
+        <button class="${oB} h-16 text-xl ml-auto px-5" data-a="rec-edit">${icon('pencil','w-6 h-6')}Edit</button>
+      </div>
+      ${planned(r)}
+      ${b.odds?'':takeBox(b,S.method)}
+      ${esp?'':tiles}
+      <button class="${primary} w-full" data-a="pull">${mIcon(esp?'esp':'fil','w-9 h-9')}${esp?'Pull the shot':'Brew'}</button>
+     </div>
+     <div>${esp?tiles:steps}</div>
+    </div>`);
+}
+
+const TASTES=['Sour','Bitter','Thin','Balanced','Sweet','Syrupy'];
+function log(){
+  const L=S.log, esp=S.method==='esp';
+  return shell(`
+    <div class="${TWO} items-center">
+     <div class="text-center">
+      <h2 class="text-4xl font-semibold">How did it go?</h2>
+      <button class="${btn} w-full mt-6 h-48 rounded-3xl border-2 ${S.listening?'border-brew-500 bg-brew-50':'border-brew-200 bg-brew-50/50 hover:bg-brew-50'}" data-a="voice">
+        ${S.listening?`<span class="blink text-brew-600 flex items-center gap-3 text-2xl">${icon('mic','w-10 h-10')}Listening…</span>`:`<span class="flex items-center gap-3 text-brew-700 text-2xl">${icon('mic','w-10 h-10')}${S.heard?'Say it again':'Tap and tell me'}</span>`}
+      </button>
+      ${S.heard?`<p class="text-xl text-stone-500 mt-4">“${esc(S.heard)}”</p>`:`<p class="text-lg text-stone-400 mt-4">e.g. “17, 25 seconds, 48 out, bit sour. Go finer next time, 16”</p>`}
+      <div class="flex flex-wrap justify-center gap-3 mt-6">${TASTES.map(t=>`<button class="${btn} h-16 px-6 rounded-full border text-xl ${L.tags.includes(t)?'border-brew-500 bg-brew-50 text-brew-700':'border-stone-200 bg-white text-stone-600'}" data-a="tag" data-t="${t}" aria-pressed="${L.tags.includes(t)}">${t}</button>`).join('')}</div>
+     </div>
+     <div class="flex flex-col gap-4">
+      <div class="grid grid-cols-2 gap-4">
+        ${stepper('log','grind','Grind',L.grind,'',1)}
+        ${stepper('log','yield',esp?'Out':'Water',L.yield,'g',esp?1:5)}
+        ${stepper('log','time','Time',L.time,esp?'s':'',esp?1:5)}
+        ${stepper('log','next','Grind next time',L.next,'',1,L.next!==L.grind?'bg-amber-50 border-amber-200':'')}
+      </div>
+      <button class="${btn} h-20 rounded-3xl border text-2xl ${L.dialled?'border-brew-500 bg-brew-50 text-brew-700':'border-stone-200 bg-white text-stone-600'}" data-a="dialled" aria-pressed="${!!L.dialled}">${icon(L.dialled?'circle-check':'circle','w-8 h-8')}${esp?'Espresso':'Filter'} dialled in</button>
+      <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4">
+        <button class="${primary}" data-a="save">Save</button>
+        <button class="${oB} h-28 text-2xl" data-a="save">Skip notes</button>
+      </div>
+     </div>
+    </div>`);
+}
+
+function grinder(){
+  const d=S.zeroDraft, diff=d-S.zero;
+  return shell(`
+    <div class="${TWO} items-center">
+      <div class="text-center">
+        <span class="inline-flex text-brew-600">${icon('settings-2','w-24 h-24')}</span>
+        <h2 class="text-4xl font-semibold mt-4">DF54 zero point</h2>
+        <p class="text-2xl text-stone-500 mt-3">Last set ${S.cleaned}. After a clean, close the burrs until they just touch and enter the dial number here.</p>
+      </div>
+      <div class="flex flex-col gap-5">
+        ${stepper('zero','z','Dial reads at zero',d,'',1)}
+        <div class="rounded-3xl bg-white border border-stone-200 px-6 py-5 text-xl text-stone-600">${diff===0?'No change. Your grind numbers stay as they are.':`Every grind number moves ${diff>0?'up':'down'} by ${Math.abs(diff)}. Ethiopia Guji espresso becomes <b>${find('B07').esp.grind+d}</b>, was ${find('B07').esp.grind+S.zero}.`}</div>
+        <button class="${primary} w-full" data-a="zero-save" ${diff===0?'disabled':''}>${icon('check','w-9 h-9')}Save new zero</button>
+      </div>
+    </div>`, S.from==='prefs');
+}
+
+function camera(){
+  const add=S.cam==='add';
+  if(S.cam==='found-add'){
+    const fields=[['nb','Name','Rwanda Huye'],['nr','Roaster','Sample Roasters'],['no','Origin','Huye, Rwanda'],['np','Process','Washed'],['nt','Roast date','2 Dec 2026'],['nn','Notes','Red grape, black tea'],['nd','Doses sealed','12'],['ns','Shopee link','shopee.sg/…']];
+    return shell(`
+    <div class="${TWO} items-center">
+      <div class="text-center">
+        <div class="w-56 mx-auto rounded-3xl bg-stone-100 p-4 ring-2 ring-brew-500">${bag({color:'#B5651D'})}</div>
+        <p class="text-lg text-brew-700 mt-3 flex items-center justify-center gap-2">${icon('sparkles','w-5 h-5')}Auto-framed and read from the bag</p>
+        <p class="text-xl text-stone-500 mt-6">Write <span class="font-semibold text-stone-900">B11</span> on each bag, section <span class="font-semibold text-stone-900">C1</span></p>
+      </div>
+      <div>
+        <div class="grid grid-cols-2 gap-3">
+          ${fields.map((f,i)=>`<label class="block text-left ${i===0||i===5||i===7?'col-span-2':''}"><span class="text-base text-stone-500">${f[1]}</span><input id="${f[0]}" class="mt-1 w-full h-14 rounded-2xl border border-stone-200 px-4 text-xl focus:outline-none focus:ring-2 focus:ring-brew-500" value="${f[2]}"></label>`).join('')}
+        </div>
+        <button class="${primary} w-full mt-5" data-a="addsave">Add to stash</button>
+      </div>
+    </div>`, false);
+  }
+  return shell(`
+    <div class="text-center max-w-3xl mx-auto w-full">
+      <p class="text-2xl text-stone-500 mb-6">${add?'Hold the new bag up to the camera':'Show the code on the bag'}</p>
+      <div class="relative aspect-[16/9] rounded-3xl bg-stone-800 overflow-hidden">
+        <div class="absolute inset-8 border-2 border-white/70 rounded-xl"></div>
+        <div class="scanline absolute left-10 right-10 h-0.5 bg-brew-200"></div>
+        <div class="absolute inset-0 flex items-center justify-center text-white/70">${icon(add?'camera':'scan-line','w-12 h-12')}</div>
+      </div>
+      <p class="text-base text-stone-400 mt-3">Camera is mocked: it finds a bag in a moment</p>
+    </div>`, false);
+}
+
+const NOTE_TONE=[[/choc|cocoa|cedar/i,'#EDE0D4','#5C3A21'],[/caramel|panela|honey|hazel|nut/i,'#F6E7C8','#7A5414'],[/berry|grape|currant|plum/i,'#F3D9E3','#8A1F4A'],[/peach|apricot|stone|apple/i,'#FBE2D0','#9A4A12'],[/jasmine|floral|bergamot|rose/i,'#EDE4F6','#5B3C88'],[/lemon|orange|grapefruit|citrus/i,'#FBF1C7','#7A6200'],[/tea/i,'#E3EBD9','#3F5A28']];
+const noteTone=n=>{const t=NOTE_TONE.find(x=>x[0].test(n));return t?[t[1],t[2]]:['#F0EEEC','#57534E'];};
+function beanStatus(b){
+  if(b.fresh)return ['On the shelf',`${b.grams} g`];
+  if(b.hidden)return [b.autoHidden?'Hidden automatically':'Hidden',b.doses?`${b.doses} bags`:`Empty ${b.emptyDays} days`];
+  if(b.doses===0)return [b.keep?'Kept on Home':`Hides in ${Math.max(0,CFG.autoHide-b.emptyDays)} days`,`Empty ${b.emptyDays} days`];
+  return ['On Home',`${b.doses} bags`];
+}
+function manager(){
+  const F={all:()=>true,home:b=>!b.hidden,hidden:b=>b.hidden,empty:b=>!b.fresh&&b.doses===0};
+  const list=beans.filter(F[S.beanFilter]);
+  const sw=(on,a,id,label)=>`<button class="${btn} h-14 w-40 rounded-2xl border text-lg ${on?'border-brew-600 bg-brew-600 text-white':'border-stone-200 bg-white text-stone-600 hover:bg-stone-100'}" data-a="${a}" data-id="${id}" aria-pressed="${on}">${label}</button>`;
+  return `<div class="grid grid-cols-4 gap-2 mt-2">${[['all','All'],['home','On Home'],['hidden','Hidden'],['empty','Empty']].map(([v,l])=>`<button class="${btn} h-14 rounded-2xl border text-lg ${S.beanFilter===v?'border-stone-900 bg-stone-900 text-white':'border-stone-200 bg-white text-stone-700'}" data-a="bm-filter" data-v="${v}">${l}<span class="rounded-full px-2.5 py-0.5 text-base tabular-nums ${S.beanFilter===v?'bg-white/20':'bg-stone-100 text-stone-600'}">${beans.filter(F[v]).length}</span></button>`).join('')}</div>
+    <div class="rounded-3xl bg-white border border-stone-200 divide-y divide-stone-100 mt-4">
+      ${list.length?list.map(b=>{const [st,sub]=beanStatus(b);return `<div class="grid grid-cols-[3.5rem_minmax(0,1fr)_12rem_10rem_10rem] items-center gap-4 px-6 py-3 min-h-[5.5rem]">
+        <div class="w-12 ${b.hidden?'opacity-50 grayscale':''}">${bag(b)}</div>
+        <div class="min-w-0"><div class="text-xl font-semibold truncate">${esc(b.name)}</div><div class="flex items-center gap-2 mt-0.5 min-w-0"><span class="shrink-0 rounded-md bg-stone-100 px-2 py-0.5 text-base font-semibold text-stone-600">${b.fresh?'Shelf':b.id}</span><span class="text-lg text-stone-500 truncate">${esc(b.roaster)}</span></div></div>
+        <div class="min-w-0"><div class="text-lg truncate ${/Hides/.test(st)?'text-amber-800':'text-stone-700'}">${st}</div><div class="text-base text-stone-500 truncate">${sub}</div></div>
+        ${sw(!b.hidden,'bm-home',b.id,`${icon(b.hidden?'eye-off':'eye','w-5 h-5')}On Home`)}
+        ${b.fresh?'<span></span>':sw(!!b.keep,'bm-keep',b.id,`${icon('pin','w-5 h-5')}Keep empty`)}
+      </div>`;}).join(''):`<p class="text-xl text-stone-400 text-center py-10">No beans here</p>`}
+    </div>
+    <p class="text-lg text-stone-500 mt-3 px-2">Keep empty leaves a finished bag on Home as a reminder to reorder. Other empty bags hide after ${CFG.autoHide} days unless you open their reorder code.</p>`;
+}
+function dash(){
+  const split={B05:[29,2],B07:[20,4],B08:[17,2],B09:[4,8],B06:[8,1],B10:[5,1],S01:[3,1]};
+  const rows=Object.entries(split).filter(([id])=>find(id)).map(([id,[e,f]])=>[find(id),e,f]).sort((x,y)=>(y[1]+y[2])-(x[1]+x[2]));
+  const max=rows[0][1]+rows[0][2], esp=rows.reduce((t,r)=>t+r[1],0), fil=rows.reduce((t,r)=>t+r[2],0), tot=esp+fil;
+  const dial=[['B07',2,3],['B08',3,null],['B05',1,null],['B09',4,2],['B06',3,null],['B10','now','now']].filter(([id])=>find(id));
+  const roast=[['Light',34,'bg-brew-200'],['Medium',48,'bg-brew-500'],['Medium-dark',18,'bg-brew-700']];
+  const notes=[['Chocolate',31],['Stone fruit',22],['Jasmine',14],['Caramel',19],['Berry',11],['Citrus',9],['Nutty',16],['Black tea',6]].sort((x,y)=>y[1]-x[1]);
+  const nmax=notes[0][1];
+  const roasters=[['Sample Roasters',38],['Nylon',27],['Common Man',20],['Tiong Hoe',15]];
+  const card=(inner,cls='')=>`<div class="rounded-3xl bg-white border border-stone-200 p-6 ${cls}">${inner}</div>`;
+  const stat=(v,l,ic,sub)=>card(`<div class="text-stone-500 text-lg flex items-center gap-2">${ic}${l}</div><div class="text-5xl font-semibold mt-2 tabular-nums">${v}</div><div class="text-base text-stone-500 mt-1">${sub}</div>`);
+  const h3=(t,sub='')=>`<div class="flex items-center justify-between gap-3"><h3 class="text-2xl font-semibold">${t}</h3><span class="text-base text-stone-500 flex items-center gap-2">${sub}</span></div>`;
+  const fact=(v,l)=>`<div class="rounded-2xl bg-stone-50 p-4"><div class="text-3xl font-semibold tabular-nums">${v}</div><div class="text-base text-stone-500 mt-1">${l}</div></div>`;
+  const days=d=>d==null?`<span class="text-lg text-stone-300">–</span>`:d==='now'?`<span class="h-10 px-3 rounded-full bg-amber-100 text-amber-800 text-base inline-flex items-center">In progress</span>`:`<span class="text-lg tabular-nums">${d} ${d===1?'day':'days'}</span>`;
+  const legend=`${mIcon('esp','w-5 h-5')}Espresso<span class="w-3 h-3 rounded-full bg-brew-600"></span><span class="ml-3"></span>${mIcon('fil','w-5 h-5')}Filter<span class="w-3 h-3 rounded-full bg-brew-200"></span>`;
+  const stats=`
+    <div class="grid grid-cols-4 gap-4 mt-4">
+      ${stat(tot,'Total cups',icon('coffee','w-5 h-5'),'Since 12 Mar 2026')}
+      ${stat(esp,'Espresso',mIcon('esp','w-5 h-5'),Math.round(esp/tot*100)+'% of cups')}
+      ${stat(fil,'Filter',mIcon('fil','w-5 h-5'),Math.round(fil/tot*100)+'% of cups')}
+      ${stat(41,'Day streak',icon('flame','w-5 h-5'),'Longest 63 days')}
+    </div>
+    <div class="grid grid-cols-2 gap-4 mt-4">
+      ${card(`${h3('Most used beans',legend)}
+        <div class="mt-5 flex flex-col gap-3">${rows.map(([b,e,f])=>`<div class="grid grid-cols-[2.5rem_9rem_minmax(0,1fr)_2.5rem] items-center gap-3"><div class="w-10">${bag(b)}</div><span class="text-lg truncate">${esc(b.name)}</span><span class="h-6 rounded-full bg-stone-100 flex overflow-hidden"><span class="h-6 bg-brew-600" style="width:${e/max*100}%"></span><span class="h-6 bg-brew-200" style="width:${f/max*100}%"></span></span><span class="text-lg tabular-nums text-right">${e+f}</span></div>`).join('')}</div>`)}
+      ${card(`${h3('Days to dial in','Average 2.6 days')}
+        <div class="grid grid-cols-[2.5rem_minmax(0,1fr)_8.5rem_8.5rem] items-center gap-3 mt-5 text-base text-stone-500"><span></span><span></span><span class="flex items-center gap-1.5">${mIcon('esp','w-5 h-5')}Espresso</span><span class="flex items-center gap-1.5">${mIcon('fil','w-5 h-5')}Filter</span></div>
+        <div class="mt-2 flex flex-col gap-3">${dial.map(([id,e,f])=>{const b=find(id);return `<div class="grid grid-cols-[2.5rem_minmax(0,1fr)_8.5rem_8.5rem] items-center gap-3 h-10"><div class="w-10">${bag(b)}</div><span class="text-lg truncate">${esc(b.name)}</span>${days(e)}${days(f)}</div>`}).join('')}</div>`)}
+    </div>
+    <div class="grid grid-cols-3 gap-4 mt-4">
+      ${card(`${h3('Roast profile')}
+        <div class="flex h-8 rounded-full overflow-hidden mt-5">${roast.map(r=>`<span class="${r[2]}" style="width:${r[1]}%"></span>`).join('')}</div>
+        <div class="mt-4 flex flex-col gap-2">${roast.map(r=>`<div class="flex items-center justify-between text-lg"><span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full ${r[2]}"></span>${r[0]}</span><span class="tabular-nums text-stone-500">${r[1]}%</span></div>`).join('')}</div>`)}
+      ${card(`${h3('Favourite notes','cups')}
+        <div class="flex flex-wrap items-center gap-2 mt-5">${notes.map(([n,c])=>{const [bg,fg]=noteTone(n);return `<span class="rounded-full px-4 py-1.5 font-medium inline-flex items-center gap-2" style="background:${bg};color:${fg};font-size:${15+c/nmax*9}px">${n}<span class="opacity-60 tabular-nums">${c}</span></span>`}).join('')}</div>`)}
+      ${card(`${h3('Roasters','% of cups')}
+        <div class="flex h-5 rounded-full overflow-hidden mt-5">${roasters.map((r,i)=>`<span style="width:${r[1]}%" class="${['bg-brew-600','bg-brew-500/70','bg-brew-200','bg-stone-200'][i]}"></span>`).join('')}</div>
+        <div class="mt-4 flex flex-col gap-2">${roasters.map((r,i)=>`<div class="flex items-center justify-between text-lg"><span class="flex items-center gap-2 min-w-0"><span class="w-3 h-3 rounded-full shrink-0 ${['bg-brew-600','bg-brew-500/70','bg-brew-200','bg-stone-200'][i]}"></span><span class="truncate">${r[0]}</span></span><span class="tabular-nums text-stone-500">${r[1]}%</span></div>`).join('')}</div>`)}
+    </div>
+    ${card(`${h3('By the numbers')}
+      <div class="grid grid-cols-4 gap-3 mt-5">
+        ${fact('1.9 kg','Coffee ground')}${fact('1 : 2.1','Median espresso ratio')}${fact('1 : 16','Median filter ratio')}${fact('34 days','Average time in the freezer')}
+        ${fact('146 g','Odds and ends brewed')}${fact('4','Grinder zero resets')}${fact('Sweet','Most used feedback')}${fact(beans.length,'Beans tried')}
+      </div>`,'mt-4')}`;
+  return `<div class="fixed inset-0 z-10 bg-stone-50 overflow-y-auto" role="dialog" aria-modal="true"><div class="max-w-6xl mx-auto px-8 py-6">
+    <div class="flex items-center justify-between h-20 gap-4">
+      <div class="flex items-center gap-4">
+        ${S.from==='prefs'?`<button class="${ghostIcon}" data-a="back" aria-label="Back">${icon('arrow-left','w-9 h-9')}</button>`:''}
+        <div class="w-96">${seg('dash-tab',[['stats','Stats'],['beans','Beans']],S.dashTab)}</div>
+      </div>
+      <button class="${ghostIcon}" data-a="close" aria-label="Close">${icon('x','w-9 h-9')}</button>
+    </div>
+    ${S.dashTab==='beans'?manager():stats}
+    <p class="text-base text-stone-400 mt-4">Sample numbers for the mock-up.</p>
+  </div></div>`;
+}
+
+function flipRects(){const m={};app.querySelectorAll('[data-flip]').forEach(el=>{m[el.dataset.flip]=el.getBoundingClientRect();});return m;}
+function flipPlay(before,skip){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  app.querySelectorAll('[data-flip]').forEach(el=>{
+    const k=el.dataset.flip; if(k===skip)return; const r0=before[k];
+    if(!r0){if(Object.keys(before).length)el.classList.add('popin');return;}
+    const r1=el.getBoundingClientRect(), dx=r0.left-r1.left, dy=r0.top-r1.top;
+    if(!dx&&!dy)return;
+    el.style.transition='none';el.style.transform=`translate(${dx}px,${dy}px)`;el.getBoundingClientRect();
+    requestAnimationFrame(()=>{el.style.transition='transform 280ms cubic-bezier(.2,.8,.2,1)';el.style.transform='';});
+  });
+}
+function render(){
+  autoHide();
+  const before=S.view==='home'?flipRects():{};
+  let html = home();
+  const v={pick,settings,log,camera,dash,prefs,freeze,hidden:hiddenView,odds:oddsView,'odds-add':oddsAdd,grinder}[S.view];
+  if(v) html+=v();
+  app.innerHTML = html;
+  if(window.lucide) lucide.createIcons();
+  if(S.view==='home')flipPlay(before);
+}
+
+function reset(keep){Object.assign(S,{view:'home',draft:null,editing:null,bean:null,method:null,log:null,heard:'',filled:[],listening:false,cam:null,add:null});render();}
+
+function startCam(kind){
+  S.view='camera';S.cam=kind;render();
+  setTimeout(()=>{ if(S.view!=='camera') return;
+    if(kind==='add'){S.cam='found-add';render();}
+    else {S.bean=find('B07');S.view='pick';render();toast('Found B07, Ethiopia Guji');}
+  },1600);
+}
+
+function newLog(){const r=S.bean[S.method];S.log={grind:G(r.grind),dose:r.dose,yield:r.yield,time:r.time,next:G(r.grind),tags:[],note:'',dialled:false};S.heard='';S.filled=[];S.view='log';}
+
+app.addEventListener('click',(e)=>{
+  const el=e.target.closest('[data-a]'); if(!el) return;
+  const a=el.dataset.a;
+  if(a==='noop') return;
+  if(a==='open'&&(S.arrange||S.justLong)){S.justLong=false;return;}
+  if(a==='hide'){find(el.dataset.id).hidden=true;render();toast('Hidden. Bring it back from Stats, Beans');return;}
+  if(a==='unhide'){find(el.dataset.id).hidden=false;}
+  if(a==='hidden'){S.view='dash';S.dashTab='beans';S.beanFilter='hidden';S.from=null;}
+  if(a==='arrange-done'){S.arrange=false;S.justLong=false;}
+  if(a==='rec-edit'){const r=S.bean[S.method];S.draft=JSON.parse(JSON.stringify(r));S.stepSel=0;}
+  if(a==='rec-cancel'){S.draft=null;S.editing=null;}
+  if(a==='rec-save'){const r=S.bean[S.method];Object.assign(r,S.draft);if(r.steps)r.steps.sort((x,y)=>x.at-y.at);delete r.was;S.draft=null;S.editing=null;render();toast('Recipe saved');return;}
+  if(a==='st-add'){const st=S.draft.steps, last=st[st.length-1];st.push({at:(last?last.at:0)+30,label:'Pour'});S.stepSel=st.length-1;}
+  if(a==='pour-mode'){S.pourMode=el.dataset.v;S.editing=null;}
+  if(a==='st-sel'){S.stepSel=+el.dataset.i;S.editing=null;}
+  if(a==='st-del'){S.draft.steps.splice(+el.dataset.i,1);S.stepSel=Math.max(0,(S.stepSel||0)-1);fixSteps();}
+  if(a==='st-pour'){const st=S.draft.steps,i=+el.dataset.i;const prev=st.slice(0,i).filter(x=>x.total!=null).pop();st[i].total=(prev?prev.total:0)+50;fixSteps();}
+  if(a==='st-valve'){const st=S.draft.steps[S.stepSel||0];st.valve=el.dataset.v||undefined;}
+  if(a==='st-label'){S.draft.steps[S.stepSel||0].label=el.dataset.v;}
+  if(a==='close'){if(S.view==='hidden'){S.view='home';render();return;}return reset();}
+  if(a==='open'){S.bean=find(el.dataset.id);S.view='pick';}
+  if(a==='morning'){S.morning=!S.morning;}
+  if(a==='reorder'){S.reorder=!S.reorder;}
+  if(a==='full'){S.morning=false;}
+  if(a==='grinder'){S.zeroDraft=S.zero;S.from=S.view==='prefs'?'prefs':null;S.view='grinder';}
+  if(a==='prefs'){S.view='prefs';}
+  if(a==='manage'){S.view='dash';S.dashTab='beans';S.beanFilter='all';S.from='prefs';}
+  if(a==='dash-tab'){S.dashTab=el.dataset.v;}
+  if(a==='bm-filter'){S.beanFilter=el.dataset.v;}
+  if(a==='bm-home'){const b=find(el.dataset.id);b.hidden=!b.hidden;b.autoHidden=false;if(!b.hidden&&b.doses===0&&!b.fresh)b.keep=true;}
+  if(a==='bm-keep'){const b=find(el.dataset.id);b.keep=!b.keep;}
+  if(a==='rem-done'){const r=CFG.rem.find(x=>x.id===el.dataset.id);r.ago=0;r.snooze=false;
+    if(r.id==='clean'){S.zeroDraft=S.zero;S.from=S.view==='prefs'?'prefs':null;S.view='grinder';render();toast('Grinder cleaned. Check the zero point');return;}
+    render();toast(r.name+' done. Next in '+r.every+' days');return;}
+  if(a==='rem-later'){const r=CFG.rem.find(x=>x.id===el.dataset.id);r.snooze=true;render();toast('Reminding you tomorrow');return;}
+  if(a==='rem-add'){toast('Mock-up: name it, pick an icon and how often');return;}
+  if(a==='back'&&(S.view==='grinder'||S.view==='dash')&&S.from==='prefs'){S.view='prefs';S.from=null;render();return;}
+  if(a==='zero-save'){const diff=S.zeroDraft-S.zero;S.zero=S.zeroDraft;S.cleaned='today';const back=S.from==='prefs';reset();if(back){S.view='prefs';render();}toast(`Zero saved. Grind numbers moved ${diff>0?'+':''}${diff}`);return;}
+  if(a==='step'){const o=el.dataset.o,k=el.dataset.k;setVal(o,k,getVal(o,k)+(+el.dataset.d));}
+  if(a==='tag'){const t=el.dataset.t,T=S.log.tags;S.log.tags=T.includes(t)?T.filter(x=>x!==t):T.concat(t);}
+  if(a==='odds'){S.bean=odds;S.view='odds';}
+  if(a==='freeze'){const g=S.bean.grams||0;S.fz={grams:g,n18:Math.floor(g/18),n15:0,toJar:true};S.view='freeze';}
+  if(a==='fz-jar'){S.fz.toJar=!S.fz.toJar;}
+  if(a==='jar-new'){const g=oddsGrams(),n=odds.no;odds.bits=[];odds.no++;odds.daysLeft=CFG.jarDays;reset();toast(`Jar ${n} binned (${g} g). Jar ${odds.no} is good until ${jarDate()}`);return;}
+  if(a==='fz-save'){const b=S.bean,z=S.fz,left=z.grams-z.n18*18-z.n15*15,code=nextCode();
+    if(usage[b.id]!=null){usage[code]=usage[b.id];delete usage[b.id];}
+    b.id=code;b.fresh=false;b.sec='C1';b.sizes={18:z.n18,15:z.n15};b.doses=z.n18+z.n15;b.grams=0;
+    if(left>0&&z.toJar){const x=odds.bits.find(q=>q.id===code);if(x)x.g+=left;else odds.bits.unshift({id:code,g:left});}
+    reset();toast(`Frozen as ${code}: ${b.doses} bags${left>0&&z.toJar?', '+left+' g into the jar':''}`);return;}
+  if(a==='odds-brew'){S.method=el.dataset.m;S.view='settings';}
+  if(a==='odds-pick'){S.add={id:null,g:10};S.view='odds-add';}
+  if(a==='odds-bean'){S.add.id=el.dataset.id;}
+  if(a==='odds-quickg'){S.add.g=+el.dataset.g;}
+  if(a==='odds-addsave'){const x=odds.bits.find(z=>z.id===S.add.id);if(x)x.g+=S.add.g;else odds.bits.unshift({id:S.add.id,g:S.add.g});const n=find(S.add.id).name,g=S.add.g;S.add=null;S.bean=odds;S.view='odds';render();toast(`Added ${g} g of ${n}`);return;}
+  if(a==='odds-voice'){if(S.listening)return;S.listening=true;render();setTimeout(()=>{S.listening=false;const x=odds.bits.find(z=>z.id==='B07');if(x)x.g+=12;else odds.bits.unshift({id:'B07',g:12});render();toast('Heard “12 grams of the Ethiopia”. added');},1600);return;}
+  if(a==='log-now'){S.method=S.bean.last;newLog();}
+  if(a==='quick'){const b=S.bean;const prev=useBag(b,b.last);const name=b.name;reset();undoToast('Logged '+name+(b.fresh?'':', '+b.doses+' left'),()=>{b.doses=prev.doses;b.sizes=prev.sizes;if(b.fresh)b.grams+=b[b.last].dose;render();});return;}
+  if(a==='dialled'){S.log.dialled=!S.log.dialled;}
+  if(a==='back'&&S.draft){S.draft=null;S.editing=null;render();return;}
+  if(a==='back'){S.view=S.view==='freeze'?'pick':S.view==='log'?'settings':S.view==='odds-add'?'odds':(S.bean&&S.bean.odds?'odds':'pick');if(S.view==='odds')S.add=null;}
+  if(a==='method'){S.method=el.dataset.m;S.view='settings';}
+  if(a==='pull') newLog();
+  if(a==='voice'){if(S.listening)return;S.listening=true;render();setTimeout(()=>{S.listening=false;const esp=S.method==='esp';
+    if(esp){S.heard='17, 25 seconds, 48 out. Bit sour. Go finer next time, 16.';Object.assign(S.log,{grind:17,time:25,yield:48,next:16,note:'Bit sour'});S.log.tags=['Sour'];S.filled=['grind','time','yield','next'];}
+    else{S.heard='Grind 60, three minutes, 290 out. Sweet and clean.';Object.assign(S.log,{grind:60,time:180,yield:290,next:60,note:'Sweet and clean'});S.log.tags=['Sweet'];S.filled=['grind','time','yield'];}
+    render();},1800);return;}
+  if(a==='save'){const b=S.bean,L=S.log,r=b[S.method];
+    if(b.odds){let need=+L.dose||18;odds.bits.forEach(x=>{const t=Math.min(x.g,need);x.g-=t;need-=t;});odds.bits=odds.bits.filter(x=>x.g>0);reset();toast('Saved. '+oddsGrams()+' g left in the jar');return;}
+    b.last=S.method; useBag(b,S.method);
+    const used=+L.grind-S.zero, next=+L.next-S.zero;
+    if(next!==used){r.was=used;r.grind=next;r.why=(L.tags.length?L.tags.join(', ')+' last time':'Planned')+(next<used?', going finer':', going coarser');}else{r.grind=used;delete r.was;}
+    if(L.dialled)r.dialled=true;
+    const left=b.fresh?'':', '+b.doses+' left';reset();toast('Saved'+left+(r.was!=null?'. Grind '+G(r.grind)+' next time':''));return;}
+  if(a==='scan') return startCam('scan');
+  if(a==='add') return startCam('add');
+  if(a==='addsave'){const n=document.getElementById('nb').value.trim()||'New bean';const d=Math.max(1,+document.getElementById('nd').value||1);const nb={id:'B11',name:n,notes:(document.getElementById('nn').value||'New').split(',').map(x=>x.trim()).slice(0,2),color:'#B5651D',doses:d,sec:'C1',last:'esp',shop:true,esp:{grind:15,dose:18,yield:38,time:28,temp:93,dialled:false},fil:{grind:60,dose:18,yield:288,time:170,temp:95,dialled:false}};nb.fil.steps=switchSteps(288);beans.push(nb);reset();toast('Added '+n);return;}
+  if(a==='dash'){S.view='dash';S.from=null;}
+  render();
+});
+// Press and hold a bag to arrange. While arranging, the bag lifts and follows your finger; the others slide out of the way.
+let lp=null, dg=null, lastPt={x:0,y:0};
+function startDrag(el,x,y){
+  const r=el.getBoundingClientRect(), g=el.cloneNode(true);
+  g.classList.add('ghost'); g.removeAttribute('data-flip'); g.removeAttribute('data-card');
+  g.querySelectorAll('.wiggle').forEach(n=>n.classList.remove('wiggle'));
+  Object.assign(g.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',transform:'scale(1.06) rotate(1.5deg)'});
+  document.body.appendChild(g); el.classList.add('ph');
+  dg={id:el.dataset.id,el,g,ox:x-r.left,oy:y-r.top,last:null};
+}
+function moveDrag(x,y){
+  dg.g.style.left=(x-dg.ox)+'px'; dg.g.style.top=(y-dg.oy)+'px';
+  if(!document.elementFromPoint)return;
+  const t=document.elementFromPoint(x,y), c=t&&t.closest('[data-card]');
+  if(!c||c===dg.el){dg.last=null;return;}
+  if(dg.last===c.dataset.id)return; dg.last=c.dataset.id;
+  const from=beans.findIndex(b=>b.id===dg.id), to=beans.findIndex(b=>b.id===c.dataset.id);
+  const before=flipRects();
+  const [m]=beans.splice(from,1); beans.splice(to,0,m);
+  c.parentNode.insertBefore(dg.el, from<to?c.nextSibling:c);
+  flipPlay(before,dg.id);
+}
+function endDrag(){
+  const d=dg; dg=null; const r=d.el.getBoundingClientRect();
+  d.g.style.transition='left 200ms ease, top 200ms ease, transform 200ms ease';
+  Object.assign(d.g.style,{left:r.left+'px',top:r.top+'px',transform:'none'});
+  setTimeout(()=>{d.g.remove();d.el.classList.remove('ph');},210);
+}
+app.addEventListener('pointerdown',(e)=>{
+  S.justLong=false; lastPt={x:e.clientX,y:e.clientY};
+  const c=e.target.closest('[data-card]'); if(!c||S.reorder||e.target.closest('[data-a=hide]')) return;
+  if(S.arrange){startDrag(c,e.clientX,e.clientY);return;}
+  lp={x:e.clientX,y:e.clientY,t:setTimeout(()=>{lp=null;S.arrange=true;S.justLong=true;if(navigator.vibrate)navigator.vibrate(15);render();
+    const el=app.querySelector(`[data-card][data-id="${c.dataset.id}"]`); if(el)startDrag(el,lastPt.x,lastPt.y);},450)};
+});
+app.addEventListener('pointermove',(e)=>{
+  lastPt={x:e.clientX,y:e.clientY};
+  if(lp&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>12){clearTimeout(lp.t);lp=null;}
+  if(dg)moveDrag(e.clientX,e.clientY);
+});
+const endLp=()=>{if(lp){clearTimeout(lp.t);lp=null;}if(dg)endDrag();};
+app.addEventListener('pointerup',endLp);app.addEventListener('pointercancel',endLp);
+document.addEventListener('touchmove',(e)=>{if(dg||lp)e.preventDefault();},{passive:false});
+
+// Drag-to-scrub ruler: press a number, a ruler pops up, drag left or right
+const TICK=30;
+let scrub=null;
+function drawRuler(){
+  const {start,step,dx,box}=scrub; const pos=start-dx/TICK*step, cur=Math.round(pos/step)*step, frac=(pos-cur)/step;
+  let ticks='';
+  for(let i=-9;i<=9;i++){const v=cur+i*step, x=(i-frac)*TICK, big=v%(step*5)===0, c=i===0;
+    ticks+=`<div class="absolute bottom-0 flex flex-col items-center" style="left:calc(50% + ${x}px);transform:translateX(-50%)"><span class="tabular-nums ${c?'text-4xl font-semibold text-stone-900':'text-lg text-stone-400'}" style="opacity:${Math.max(0,1-Math.abs(i-frac)/7)}">${c||big?(scrub.k.endsWith('at')?fmt2(Math.max(0,v)):scrub.k==='time'&&v>=60?fmt(v):v):''}</span><span class="w-0.5 mt-1 ${c?'h-6 bg-brew-600':big?'h-5 bg-stone-400':'h-3 bg-stone-300'}"></span></div>`;}
+  box.innerHTML=`<div class="absolute inset-y-3 left-1/2 w-1 -translate-x-1/2 rounded-full bg-brew-600/15"></div>${ticks}`;
+  if(cur!==scrub.cur){scrub.cur=cur;if(navigator.vibrate)navigator.vibrate(5);}
+}
+app.addEventListener('pointerdown',(e)=>{
+  const el=e.target.closest('[data-scrub]'); if(!el) return;
+  if(S.editing)return; e.preventDefault(); try{el.setPointerCapture(e.pointerId);}catch(_){}
+  const card=el.closest('.relative');
+  const box=document.createElement('div');
+  box.className='absolute -inset-x-3 -top-4 h-32 z-30 rounded-3xl bg-white shadow-2xl ring-2 ring-brew-500 overflow-hidden pointer-events-none transition-transform duration-150 scale-95';
+  card.appendChild(box); requestAnimationFrame(()=>box.classList.replace('scale-95','scale-105'));
+  scrub={el,box,o:el.dataset.o,k:el.dataset.k,step:+el.dataset.step,start:getVal(el.dataset.o,el.dataset.k),x:e.clientX,dx:0,cur:null};
+  drawRuler();
+});
+app.addEventListener('pointermove',(e)=>{if(!scrub)return;scrub.dx=e.clientX-scrub.x;drawRuler();});
+const endScrub=()=>{if(!scrub)return;const {o,k,cur,box,dx}=scrub;scrub=null;box.classList.replace('scale-105','scale-95');box.style.opacity='0';
+  if(Math.abs(dx)<8){box.remove();S.editing={o,k};render();const inp=app.querySelector('[data-edit]');if(inp){inp.focus();inp.select();}return;}
+  setTimeout(()=>{setVal(o,k,cur);render();},120);};
+function commitEdit(inp){if(!S.editing)return;const raw=inp.value.trim();let v;const m=raw.match(/^(\d+):(\d{1,2})$/);v=m?(+m[1])*60+(+m[2]):parseFloat(raw);S.editing=null;if(!isNaN(v))setVal(inp.dataset.o,inp.dataset.k,v);render();}
+app.addEventListener('keydown',(e)=>{if(e.target.matches('[data-edit]')&&(e.key==='Enter'||e.key==='Escape')){e.preventDefault();if(e.key==='Escape'){S.editing=null;render();}else commitEdit(e.target);}});
+app.addEventListener('focusout',(e)=>{if(e.target.matches('[data-edit]'))commitEdit(e.target);});
+app.addEventListener('pointerup',endScrub);app.addEventListener('pointercancel',endScrub);
+
+document.addEventListener('keydown',(e)=>{if(e.key==='Escape'&&S.view!=='home')reset();});
+{const h=location.hash.slice(1);if(h.startsWith("edit-")){S.bean=find("B07");S.method=h==="edit-esp"?"esp":"fil";S.view="settings";S.draft=JSON.parse(JSON.stringify(S.bean[S.method]));S.stepSel=0;}}
+render();
+}
+</script>
+</body>
+</html>
