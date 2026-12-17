@@ -1,0 +1,33 @@
+# Coffee kiosk app service.
+#
+# Placeholder: __KIOSK_USER__ is the Pi user that deploys and runs the app.
+#
+# Install:
+#   sed 's/__KIOSK_USER__/<user>/g' deploy/kiosk.service | sudo tee /etc/systemd/system/kiosk.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now kiosk
+#
+# Layout under /opt/coffee-kiosk: releases/<version>/, current -> a release,
+# shared/.env, shared/data (database and images), backups/.
+# The deployer runs `uv sync --frozen --no-dev` in the release directory before
+# switching the `current` symlink, so the service runs the prebuilt venv directly.
+
+[Unit]
+Description=Coffee stash kiosk
+After=network.target
+
+[Service]
+User=__KIOSK_USER__
+WorkingDirectory=/opt/coffee-kiosk/current
+EnvironmentFile=/opt/coffee-kiosk/shared/.env
+Environment=KIOSK_DATA_DIR=/opt/coffee-kiosk/shared/data
+Environment=KIOSK_HOST=127.0.0.1
+Environment=KIOSK_PORT=8087
+ExecStart=/opt/coffee-kiosk/current/.venv/bin/kiosk
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
