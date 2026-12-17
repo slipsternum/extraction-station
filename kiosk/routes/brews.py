@@ -124,7 +124,8 @@ async def create_brew(body: BrewBody, ctx: Ctx = Depends(get_ctx)):
         taken = {"bag": bag_size}
         left = sum(stock.values()) - 1
         wanted = round(recipe["dose"])
-        swapped = f"No {wanted} g bags left, took a {bag_size} g bag. " if bag_size != wanted else ""
+        article = "an" if str(bag_size).startswith(("8", "11", "18")) else "a"
+        swapped = f"No {wanted} g bags left, took {article} {bag_size} g bag. " if bag_size != wanted else ""
         message = f"{swapped}{left} {'bag' if left == 1 else 'bags'} of {bean_row['code']} left"
     elif bean_row is not None:
         have = bean_row["shelf_grams"] or 0

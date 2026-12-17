@@ -34,6 +34,8 @@ describe('kiosk screens', () => {
     const rows = {};
     tiles.forEach((t) => { (rows[Math.round(t.y)] ||= []).push(t.h); });
     for (const hs of Object.values(rows)) assert.ok(Math.max(...hs) - Math.min(...hs) < 1, 'card heights differ within a row: ' + hs);
+    const all = tiles.map((t) => t.h);
+    assert.ok(Math.max(...all) - Math.min(...all) < 1, 'card heights differ across rows: ' + all);
     for (const sel of ['[data-a=scan]', '[data-a=add]', '[data-a=dash]', '[data-a=prefs]']) assert.deepEqual(await sizeOf(sel), [80, 80], sel + ' is 80 px');
     assert.equal(page.errors.length, 0, page.errors.join('\n'));
     await check('home');
@@ -59,10 +61,16 @@ describe('kiosk screens', () => {
     await page.waitForSelector('[data-a=arrange-done]');
     assert.equal(await headerH(), h0);
     await check('home-arrange');
+    await page.waitForFunction(() => /1 hidden/.test(document.querySelector('[data-a=hidden]')?.innerText || ''));
+    const hideId = await page.locator('[data-a=hide]').first().getAttribute('data-id');
+    await page.locator('[data-a=hide]').first().click();
+    await page.waitForFunction(() => /2 hidden/.test(document.querySelector('[data-a=hidden]')?.innerText || ''));
     await page.locator('[data-a=hidden]').click();
     await page.waitForSelector('[data-view=hidden]');
-    assert.equal(await page.locator('[data-a=unhide]').count(), 1);
+    assert.equal(await page.locator('[data-a=unhide]').count(), 2);
     await check('hidden');
+    await page.locator(`[data-a=unhide][data-id="${hideId}"]`).click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-a=unhide]').length === 1);
     await close();
     await page.locator('[data-a=arrange-done]').click();
   });
