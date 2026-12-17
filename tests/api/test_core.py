@@ -1,5 +1,7 @@
 """State, beans, recipes and brews."""
 
+from xml.etree import ElementTree
+
 from tests.conftest import ok
 
 
@@ -77,6 +79,15 @@ def test_patch_list_order_by_code_qr(client, make_bean):
     assert qr.status_code == 200 and qr.headers["content-type"].startswith("image/svg+xml")
     assert client.get(f"/api/beans/{b['id']}/qr.svg").status_code == 404
     assert client.patch("/api/beans/999", json={"name": "x"}).json() == {"detail": "Bean not found"}
+
+
+def test_qr_is_standalone_svg(client, make_bean):
+    bean = make_bean(shop_url="https://shopee.sg/item?a=1&b=<2>")
+    r = client.get(f"/api/beans/{bean['id']}/qr.svg")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml")
+    root = ElementTree.fromstring(r.content)
+    assert root.tag == "{http://www.w3.org/2000/svg}svg"
+    assert int(root.get("width")) > 0 and int(root.get("height")) > 0
 
 
 def test_validation_error_shape(client):
