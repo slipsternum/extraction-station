@@ -1,6 +1,6 @@
 # Deploying the kiosk to applepie
 
-applepie is a Raspberry Pi 4B (aarch64). Following the house rules, the kiosk lives in `~/programs/coffee-kiosk` and runs as `jayhan` under systemd, on `127.0.0.1:8087`. It is reachable only inside the tailnet, through its own `tailscale serve` HTTPS port (section 4).
+applepie is a Raspberry Pi 4B (aarch64). Following the house rules, the kiosk lives in `~/programs/coffee-kiosk` and runs as `jayhan` under systemd, on `127.0.0.1:8087`. It is reachable only inside the tailnet, at `https://applepie.minotaur-pomfret.ts.net/coffee-kiosk/` through Nginx (section 4).
 
 A Claude session with SSH to applepie does the deploy. It fetches the `kiosk` branch of `github.com/slipsternum/extraction-station` into a cache clone on the Pi, then packs a release with `scripts/release.sh`. That script only runs `git archive` and `tar`, so nothing is built on the Pi. The only install step is `uv sync --frozen --no-dev`.
 
@@ -112,32 +112,59 @@ The units name `jayhan` and `/home/jayhan/programs/coffee-kiosk` directly. If ei
 
 ## 4. HTTPS inside the tailnet only
 
-The public name `applepie.minotaur-pomfret.ts.net` already carries Tailscale Funnel, which forwards to Nginx. The kiosk must stay off that path:
+The kiosk lives at `https://applepie.minotaur-pomfret.ts.net/coffee-kiosk/`, a path on the Pi's existing origin. That origin is `tailscale serve` on :443 with Funnel on, proxying to Nginx on :80, so internet requests reach Nginx too. The kiosk has no login, so its Nginx location admits only tailnet requests:
 
-- Never add the kiosk to Funnel, never run `tailscale funnel` for it, and never point Nginx or the Cloudflare Tunnel at 8087.
-- The kiosk uses its own tailnet-only `tailscale serve --https=9443` mapping, so existing serve mappings, Funnel, Nginx and the tunnel stay untouched. Never touch the funnelled `:443` mapping or SMUC's `:8443`.
+- `allow 127.0.0.1; deny all;` admits only tailscaled's proxy, not LAN clients hitting :80 directly.
+- Funnel requests carry `Tailscale-Funnel-Request: ?1` and get 403.
+- Tailnet requests from user devices carry `Tailscale-User-Login` (tailscaled sets it and strips any client-sent copy). Requests without it get 403. Tagged devices (for example cheese-foam, `tag:agent`) carry no identity, so they get 403 as well. Run HTTPS checks from a user device or from the Pi against `http://127.0.0.1:8087`.
 
-The kiosk uses port 9443 because Funnel only allows 443, 8443 and 10000, so a mapping on 9443 can never be funnelled by mistake. If 9443 is ever taken, choose another port outside 443, 8443 and 10000 and use it everywhere below.
+The app uses relative URLs throughout, so it works under any prefix. Nginx strips `/coffee-kiosk` before proxying.
 
-```bash
-tailscale serve status                                       # 9443 must not appear
-ss -ltnp 'sport = :9443'                                     # must print no listener
-sudo tailscale serve --bg --https=9443 http://127.0.0.1:8087
-tailscale serve status                                       # lists :9443 -> http://127.0.0.1:8087, not under Funnel
+Add this to the `server` block for `applepie.minotaur-pomfret.ts.net` in `/etc/nginx/sites-enabled/default`, beside the other app locations and before the `include` lines:
+
+```nginx
+    # Coffee stash kiosk: tailnet users only, never Funnel (docs/DEPLOY.md in extraction-station, branch kiosk)
+    location = /coffee-kiosk { return 301 /coffee-kiosk/; }
+    location /coffee-kiosk/ {
+        allow 127.0.0.1;
+        deny all;
+        if ($http_tailscale_funnel_request) { return 403; }
+        if ($http_tailscale_user_login = "") { return 403; }
+        proxy_pass http://127.0.0.1:8087/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        client_max_body_size 20m;
+        proxy_read_timeout 90s;
+    }
 ```
 
-The kiosk URL is `https://applepie.minotaur-pomfret.ts.net:9443/`. It opens only from devices on the tailnet. From a device outside the tailnet it must not load, and if it does, remove the mapping and report it.
+Apply it:
 
-To remove only this mapping: `sudo tailscale serve --https=9443 off`.
+```bash
+cp /etc/nginx/sites-enabled/default ~/nginx-default-$(date +%Y%m%d-%H%M%S).bak
+sudoedit /etc/nginx/sites-enabled/default      # add the block above
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Check it:
+
+- From a user device on the tailnet (laptop or iPad): `https://applepie.minotaur-pomfret.ts.net/coffee-kiosk/api/health` returns the health JSON, and the page loads with its styles.
+- From outside the tailnet (a phone on mobile data with Tailscale off, or any public fetcher): the same URL returns 403. If it ever loads from outside, remove the block, reload Nginx and report it.
+
+Never run `tailscale funnel` for the kiosk, never give it its own Funnel or `tailscale serve` port, and never point the Cloudflare Tunnel at it. The funnelled `:443` mapping, SMUC's `:8443` and the other Nginx locations stay as they are.
 
 On the iPad (on the tailnet), open the URL in Safari, then Share > Add to Home Screen.
 
+Known limit: `microsocks.service` on the Pi listens on the tailnet address with no auth, and `tag:agent` devices may use it. A client using it reaches Nginx from 127.0.0.1 without passing through tailscaled, so it can forge the identity header. That path exists only inside the tailnet; the internet cannot use it.
+
 ## 5. Pre- and post-deploy checks
 
-The checks run from the Pi or from any tailnet machine. They need `curl` and `python3`.
+The checks need `curl` and `python3`. Run them on the Pi against `http://127.0.0.1:8087`, or from a user device on the tailnet against the HTTPS URL. Tagged devices such as cheese-foam get 403 from the HTTPS URL.
 
 ```bash
-export KIOSK_URL=https://applepie.minotaur-pomfret.ts.net:9443   # or http://127.0.0.1:8087 on the Pi
+export KIOSK_URL=http://127.0.0.1:8087   # or https://applepie.minotaur-pomfret.ts.net/coffee-kiosk from a user device
 $P/current/scripts/predeploy_check.sh                            # PASS = answering and not busy
 EXPECTED_VERSION=$V $P/current/scripts/postdeploy_check.sh       # page, version, state read, safe settings write
 ```
