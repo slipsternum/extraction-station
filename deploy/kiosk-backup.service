@@ -1,0 +1,21 @@
+# Nightly backup of the kiosk database and images; started by kiosk-backup.timer.
+#
+# Placeholder: __KIOSK_USER__ is the Pi user that runs the app.
+#
+# Install:
+#   sed 's/__KIOSK_USER__/<user>/g' deploy/kiosk-backup.service | sudo tee /etc/systemd/system/kiosk-backup.service
+#   sudo cp deploy/kiosk-backup.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now kiosk-backup.timer
+
+[Unit]
+Description=Coffee stash kiosk backup
+
+[Service]
+Type=oneshot
+User=__KIOSK_USER__
+WorkingDirectory=/opt/coffee-kiosk/current
+EnvironmentFile=/opt/coffee-kiosk/shared/.env
+Environment=KIOSK_DATA_DIR=/opt/coffee-kiosk/shared/data
+Environment=KIOSK_BACKUP_DIR=/opt/coffee-kiosk/backups
+ExecStart=/opt/coffee-kiosk/current/scripts/backup.sh
