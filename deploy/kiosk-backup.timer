@@ -1,0 +1,11 @@
+# Runs kiosk-backup.service daily at 03:15 local time. See kiosk-backup.service to install.
+
+[Unit]
+Description=Nightly coffee stash kiosk backup
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
