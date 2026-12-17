@@ -10,6 +10,7 @@ from kiosk.logic import (
     list_beans,
     list_reminders,
     load_settings,
+    num,
     quick_mode,
     save_settings,
     sweep_auto_hide,
@@ -71,7 +72,7 @@ async def patch_settings(body: SettingsPatch, ctx: Ctx = Depends(get_ctx)):
 @router.post("/settings/zero")
 async def set_zero(body: ZeroBody, ctx: Ctx = Depends(get_ctx)):
     async with ctx.db.write() as conn:
-        await save_settings(conn, {"zero_point": body.value, "zero_set_at": ctx.now.isoformat()})
+        await save_settings(conn, {"zero_point": num(body.value), "zero_set_at": ctx.now.isoformat()})
         await conn.execute(
             "INSERT INTO zero_resets (value, at) VALUES (?, ?)", (body.value, ctx.now.isoformat())
         )
