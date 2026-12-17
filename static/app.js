@@ -7,7 +7,7 @@ async function api(method, path, body) {
   const opt = { method, headers: {} };
   if (body instanceof FormData) opt.body = body;
   else if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
-  const r = await fetch('/api' + path, opt);
+  const r = await fetch('api' + path, opt);
   let data = null;
   try { data = await r.json(); } catch (_) { data = null; }
   if (!r.ok) { const e = new Error((data && data.detail) || ('Request failed (' + r.status + ')')); e.status = r.status; throw e; }
@@ -224,7 +224,7 @@ function card(b) {
   else if (quick) line = `<span class="text-xl text-brew-700 font-medium flex items-center gap-2">${mIcon(m, 'w-6 h-6')}Grind ${r.grind}</span>`;
   else line = (b.notes || []).map((n) => { const [bg, fg] = noteTone(n); return `<span class="min-w-0 truncate rounded-full px-2.5 py-0.5 text-sm font-medium" style="background:${bg};color:${fg}">${esc(n)}</span>`; }).join('');
   const visual = S.reorder && low
-    ? (b.shop_url ? `<img src="/api/beans/${b.id}/qr.svg" alt="Reorder code" class="h-28 mx-auto bg-white">` : `<div class="h-28 flex flex-col items-center justify-center text-stone-400">${icon('link-2-off', 'w-12 h-12')}</div>`)
+    ? (b.shop_url ? `<img src="api/beans/${b.id}/qr.svg" alt="Reorder code" class="h-28 mx-auto bg-white">` : `<div class="h-28 flex flex-col items-center justify-center text-stone-400">${icon('link-2-off', 'w-12 h-12')}</div>`)
     : `<div class="h-28 flex justify-center">${art(b, 'h-28')}</div>`;
   return `<div class="bag relative rounded-3xl bg-white border p-4 text-left cursor-pointer select-none ${S.reorder && low ? 'border-red-300 ring-2 ring-red-200' : 'border-stone-200 hover:border-brew-200 hover:shadow-sm'} ${dim ? 'opacity-30 grayscale pointer-events-none' : ''}" style="touch-action:${S.arrange ? 'none' : 'manipulation'}" role="button" tabindex="0" data-a="${S.reorder ? (low ? 'qr' : 'noop') : 'open'}" data-card data-flip="${b.id}" data-id="${b.id}">
       ${S.arrange ? `<button class="${btn} absolute -top-3 -right-3 z-10 h-14 w-14 rounded-full bg-stone-900 text-white shadow-lg" data-a="hide" data-id="${b.id}" aria-label="Hide ${esc(b.name)}">${icon('eye-off', 'w-7 h-7')}</button>` : ''}
@@ -270,14 +270,14 @@ function jar(h = 'h-80', items) {
 function jarTile() {
   const J = D.jar, off = S.reorder || S.arrange ? ' opacity-30 grayscale pointer-events-none' : '';
   const warn = J && J.warn;
-  return `<button class="rounded-3xl border-2 border-dashed border-stone-300 p-4 text-left hover:bg-stone-100 flex flex-col${off}" data-a="odds" data-flip="odds" data-jar-tile>
+  return `<button class="rounded-3xl border-2 border-dashed border-stone-300 p-[15px] text-left hover:bg-stone-100 flex flex-col${off}" data-a="odds" data-flip="odds" data-jar-tile>
       <span class="relative h-28 w-full flex items-center justify-center">${jar('h-28')}${warn ? `<span class="absolute top-0 right-0 h-10 w-10 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center" aria-label="Use soon">${icon('clock-alert', 'w-6 h-6')}</span>` : ''}</span>
-      <span class="mt-2 flex items-baseline gap-2 min-w-0"><span class="text-2xl font-semibold text-stone-600 truncate">Odds and ends</span>${J ? `<span class="text-lg text-stone-400 shrink-0">Jar ${J.number}</span>` : ''}</span>
+      <span class="mt-2 h-8 flex items-baseline gap-2 min-w-0"><span class="text-2xl font-semibold text-stone-600 truncate">Odds and ends</span>${J ? `<span class="text-lg text-stone-400 shrink-0">Jar ${J.number}</span>` : ''}</span>
       <span class="h-8 mt-1 flex items-center gap-2">${J ? `<span class="rounded-full px-3 py-0.5 text-base font-medium bg-stone-100 text-stone-600">${J.grams} g</span><span class="rounded-full px-3 py-0.5 text-base font-medium flex items-center gap-1.5 ${warn ? 'bg-amber-100 text-amber-800' : 'bg-stone-100 text-stone-600'}">${icon('calendar', 'w-4 h-4')}${fmtDate(J.use_by)}</span>` : `<span class="rounded-full px-3 py-0.5 text-base font-medium bg-stone-100 text-stone-600">Empty</span>`}</span>
     </button>`;
 }
 function home() {
-  const vis = visBeans(), hid = beans().length - vis.length, low = D.low_count || 0, quick = quickOn();
+  const vis = visBeans(), hid = S.hiddenN || 0, low = D.low_count || 0, quick = quickOn();
   const off = S.reorder || S.arrange ? ' opacity-30 pointer-events-none' : '';
   const pill = (on, a, ic, title, sub, tone, dis) => `<button class="${btn} h-20 w-56 px-5 rounded-3xl border text-xl ${on ? tone : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100'}${dis ? off : ''}" data-a="${a}" aria-pressed="${on}" ${dis && (S.reorder || S.arrange) ? 'disabled' : ''}>${icon(ic, 'w-8 h-8')}<span class="text-left leading-tight whitespace-nowrap">${title}<span class="block text-sm text-stone-500 font-normal">${sub}</span></span></button>`;
   const empty = beans().length === 0;
@@ -328,7 +328,7 @@ function pick() {
         <button class="${primary} w-full" data-a="used-one">${icon('check', 'w-10 h-10')}Used one</button>
         <div class="grid grid-cols-3 gap-4">
           <button class="${oB} h-20 text-xl" data-a="method" data-m="${other}">${mIcon(other, 'w-7 h-7')}${mName(other)}</button>
-          <button class="${oB} h-20 text-xl whitespace-nowrap px-3" data-a="log-now">${icon('mic', 'w-7 h-7')}With a note</button>
+          <button class="${oB} h-20 text-xl whitespace-nowrap px-3" data-a="log-now">${icon(voiceOK() ? 'mic' : 'mic-off', 'w-7 h-7')}With a note</button>
           <button class="${oB} h-20 text-xl" data-a="full">${icon('sliders-horizontal', 'w-7 h-7')}Full</button>
         </div>
       </div>
@@ -528,14 +528,14 @@ function oddsView() {
     <div class="${TWO} items-center" data-view="odds">
       <div class="flex items-end justify-center gap-8">
         ${jar('h-[24rem]', items)}
-        <div class="pb-4"><div class="text-2xl text-stone-500">${J ? `Jar ${J.number}` : 'No jar open'}</div><div class="text-7xl font-semibold tabular-nums">${total} g</div><p class="text-2xl text-stone-500 mt-1">about ${Math.floor(total / 18)} shots</p>
+        <div class="pb-4"><div class="text-2xl text-stone-500">${J ? `Jar ${J.number}` : 'No jar open'}</div><div class="text-7xl font-semibold tabular-nums">${total} g</div><p class="text-2xl text-stone-500 mt-1">about ${Math.floor(total / 18)} ${Math.floor(total / 18) === 1 ? 'shot' : 'shots'}</p>
         ${J ? `<p class="text-xl mt-4 rounded-full px-4 py-2 inline-flex items-center gap-2 whitespace-nowrap ${J.warn ? 'bg-amber-100 text-amber-800' : 'bg-white border border-stone-200 text-stone-600'}">${icon('calendar', 'w-5 h-5')}Use by ${fmtDate(J.use_by)}</p><p class="text-lg ${J.warn ? 'text-amber-800' : 'text-stone-500'} mt-2">${J.days_left} ${J.days_left === 1 ? 'day' : 'days'} left</p>` : ''}</div>
       </div>
       <div class="flex flex-col gap-4">
         <div class="grid grid-cols-2 gap-3 h-[11.5rem] content-start overflow-hidden">${items.slice(0, 4).map((x) => `<div class="flex items-center gap-3 rounded-3xl bg-white border border-stone-200 p-3 h-[5.5rem]"><div class="w-12 shrink-0">${art(x)}</div><div class="min-w-0"><div class="text-xl font-semibold leading-tight truncate">${esc(x.name)}</div><div class="text-lg text-stone-500">${x.grams} g</div></div></div>`).join('')}${items.length > 4 ? '' : ''}${!items.length ? `<p class="col-span-2 text-xl text-stone-400 py-6 text-center">Empty. Add leftovers from any bag.</p>` : ''}</div>
         <div class="grid grid-cols-2 gap-4">
-          <button class="${pB} h-24 text-2xl" data-a="odds-brew" data-m="esp" ${total < 15 || !J ? 'disabled' : ''}>${mIcon('esp', 'w-8 h-8')}Espresso</button>
-          <button class="${pB} h-24 text-2xl" data-a="odds-brew" data-m="fil" ${total < 15 || !J ? 'disabled' : ''}>${mIcon('fil', 'w-8 h-8')}Filter</button>
+          <button class="${pB} h-28 text-2xl" data-a="odds-brew" data-m="esp" ${total < 15 || !J ? 'disabled' : ''}>${mIcon('esp', 'w-8 h-8')}Espresso</button>
+          <button class="${pB} h-28 text-2xl" data-a="odds-brew" data-m="fil" ${total < 15 || !J ? 'disabled' : ''}>${mIcon('fil', 'w-8 h-8')}Filter</button>
         </div>
         <button class="${oB} h-16 text-xl" data-a="jar-new" ${J ? '' : 'disabled'}>${icon('archive-restore', 'w-6 h-6')}Bin the rest and start Jar ${J ? J.number + 1 : 1}</button>
         <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4">
@@ -568,7 +568,7 @@ function qrView() {
     <div class="flex flex-col items-center text-center" data-view="qr">
       <h2 class="text-4xl font-semibold">Reorder ${esc(b.name)}</h2>
       <p class="text-2xl text-stone-500 mt-2">Scan with your phone to open the shop page</p>
-      <img src="/api/beans/${b.id}/qr.svg" alt="Reorder code for ${esc(b.name)}" class="mt-6 h-96 w-96 bg-white rounded-3xl border border-stone-200 p-4">
+      <img src="api/beans/${b.id}/qr.svg" alt="Reorder code for ${esc(b.name)}" class="mt-6 h-96 w-96 bg-white rounded-3xl border border-stone-200 p-4">
     </div>`, false);
 }
 
@@ -589,7 +589,7 @@ function prefsView() {
   const rems = S.rems || [];
   const rem = rems.map((r, i) => {
     const left = r.due_in, pct = Math.max(0, Math.min(100, r.days_since / r.every_days * 100));
-    return row(r.icon || 'bell', esc(r.name), `<span class="flex items-center gap-3 mt-1"><span class="h-2.5 w-40 rounded-full bg-stone-100 overflow-hidden"><span class="block h-full rounded-full ${left <= 0 ? 'bg-amber-500' : 'bg-brew-500'}" style="width:${pct}%"></span></span><span class="${left <= 0 ? 'text-amber-800' : ''}">${left <= 0 ? (left < 0 ? `Due ${-left} days ago` : 'Due today') : `${left} days left`}</span></span>`,
+    return row(r.icon || 'bell', esc(r.name), `<span class="flex items-center gap-3 mt-1"><span class="h-2.5 w-40 rounded-full bg-stone-100 overflow-hidden"><span class="block h-full rounded-full ${left <= 0 ? 'bg-amber-500' : 'bg-brew-500'}" style="width:${pct}%"></span></span><span class="${left <= 0 ? 'text-amber-800' : ''}">${left <= 0 ? (left < 0 ? `Due ${-left} ${left === -1 ? 'day' : 'days'} ago` : 'Due today') : `${left} days left`}</span></span>`,
       `<div class="flex items-center gap-3"><span class="text-lg text-stone-500">Every</span>${mini('rem', String(i), r.every_days, 'd', 1, r.name + ' every')}<button class="${oB} h-14 text-lg px-4" data-a="rem-done" data-id="${r.id}">${icon('check', 'w-5 h-5')}Done</button><button class="${btn} h-14 w-14 rounded-2xl text-stone-500 hover:text-red-700 hover:bg-red-50" data-a="rem-del" data-id="${r.id}" aria-label="Remove ${esc(r.name)}">${icon('trash-2', 'w-6 h-6')}</button></div>`);
   });
   const hidden = (S.all || []).filter((b) => b.hidden).length;
@@ -925,6 +925,7 @@ function draftFrom(r) {
 }
 async function openPick(b) { S.bean = b; S.view = 'pick'; }
 async function loadAll() { S.all = await GET('/beans?filter=all'); }
+async function loadHidden() { S.hiddenN = (await GET('/beans?filter=hidden')).length; }
 function beanOf(res) { return res && (res.bean || res); }
 
 // debounced settings and reminder writes
@@ -944,9 +945,9 @@ async function act(a, el) {
   switch (a) {
     case 'noop': return false;
     case 'open': if (S.arrange || S.justLong) { S.justLong = false; return false; } await openPick(findBean(id)); break;
-    case 'hide': await PATCH('/beans/' + id, { hidden: true }); await refresh(); toast('Hidden. Bring it back from Hidden beans'); break;
+    case 'hide': await PATCH('/beans/' + id, { hidden: true }); await refresh(); await loadHidden(); toast('Hidden. Bring it back from Hidden beans'); break;
     case 'hidden': await loadAll(); S.view = 'hidden'; break;
-    case 'unhide': await PATCH('/beans/' + id, { hidden: false }); await refresh(); await loadAll(); break;
+    case 'unhide': await PATCH('/beans/' + id, { hidden: false }); await refresh(); await loadAll(); await loadHidden(); break;
     case 'arrange-done': S.arrange = false; S.justLong = false; break;
     case 'reorder': S.reorder = !S.reorder; break;
     case 'qr': { const b = findBean(id); if (!b.shop_url) { toast('No Shopee link for ' + b.name + '. Add one in the bean details'); return false; } S.qr = b; S.view = 'qr'; POST('/beans/' + id + '/reorder-opened').then(refresh).catch(() => {}); break; }
@@ -1035,7 +1036,7 @@ async function act(a, el) {
     case 'dash': S.view = 'dash'; S.from = null; S.stats = null; render(); [S.stats] = await Promise.all([GET('/stats'), loadAll()]); break;
     case 'dash-tab': S.dashTab = el.dataset.v; if (S.dashTab === 'stats' && !S.stats) S.stats = await GET('/stats'); if (!S.all) await loadAll(); break;
     case 'bm-filter': S.beanFilter = el.dataset.v; break;
-    case 'bm-home': { const b = S.all.find((x) => String(x.id) === id); const patch = { hidden: !b.hidden }; if (b.hidden && b.empty && !isShelf(b)) patch.keep_empty = true; await PATCH('/beans/' + id, patch); await loadAll(); await refresh(); break; }
+    case 'bm-home': { const b = S.all.find((x) => String(x.id) === id); const patch = { hidden: !b.hidden }; if (b.hidden && b.empty && !isShelf(b)) patch.keep_empty = true; await PATCH('/beans/' + id, patch); await loadAll(); await refresh(); await loadHidden(); break; }
     case 'bm-keep': { const b = S.all.find((x) => String(x.id) === id); await PATCH('/beans/' + id, { keep_empty: !b.keep_empty }); await loadAll(); await refresh(); break; }
     case 'rem-done': {
       const r = await POST('/reminders/' + id + '/done'); await refresh();
@@ -1156,6 +1157,7 @@ app.addEventListener('pointerdown', (e) => {
   if (S.arrange) { startDrag(c, e.clientX, e.clientY); return; }
   lp = { x: e.clientX, y: e.clientY, t: setTimeout(() => {
     lp = null; S.arrange = true; S.justLong = true; if (navigator.vibrate) navigator.vibrate(15); render();
+    loadHidden().then(() => { if (S.arrange) render(); }).catch(() => {});
     const el = app.querySelector(`[data-card][data-id="${c.dataset.id}"]`); if (el) startDrag(el, lastPt.x, lastPt.y);
   }, 450) };
 });

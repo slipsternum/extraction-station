@@ -235,7 +235,7 @@ async def bean_out(db: Database, row, settings: dict, now: datetime, tz) -> dict
         "freeze_date": row["freeze_date"],
         "notes": json.loads(row["notes"]),
         "color": row["color"],
-        "image_url": f"/images/{row['image']}" if row["image"] else None,
+        "image_url": f"images/{row['image']}" if row["image"] else None,
         "shop_url": row["shop_url"],
         "section": row["section"],
         "kind": row["kind"],
@@ -351,7 +351,7 @@ async def jar_out(db: Database, row, settings: dict, now: datetime) -> dict | No
                 "code": i["code"],
                 "name": i["name"],
                 "color": i["color"],
-                "image_url": f"/images/{i['image']}" if i["image"] else None,
+                "image_url": f"images/{i['image']}" if i["image"] else None,
                 "grams": num(i["grams"]),
             }
             for i in items

@@ -208,7 +208,7 @@ def test_upload_frames_bag_and_serves_jpeg(client):
     out = ok(upload(client))
     assert set(out) == {"token", "url", "color"}
     assert re.fullmatch(r"[0-9a-f]{32}", out["token"])
-    assert out["url"] == f"/images/{out['token']}.jpg"
+    assert out["url"] == f"images/{out['token']}.jpg"
     assert re.fullmatch(r"#[0-9a-f]{6}", out["color"]) and close_to(out["color"], BROWN)
     r = client.get(out["url"])
     assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
@@ -235,7 +235,7 @@ def test_bean_takes_image_and_colour_from_token(client):
         "bean"
     ]
     assert bean["image_url"] == out["url"] and bean["color"] == out["color"]
-    assert client.get(bean["image_url"]).status_code == 200
+    assert client.get("/" + bean["image_url"]).status_code == 200
     plain = ok(client.post("/api/beans", json={"name": "Plain", "stock": {"18": 1}}))["bean"]
     assert plain["image_url"] is None and plain["color"] != out["color"]
     pinned = ok(client.post("/api/beans", json={

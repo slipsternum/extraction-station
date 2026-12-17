@@ -45,7 +45,7 @@ def bean_ref(bean) -> dict:
         "code": bean["code"],
         "name": bean["name"],
         "color": bean["color"],
-        "image_url": f"/images/{bean['image']}" if bean["image"] else None,
+        "image_url": f"images/{bean['image']}" if bean["image"] else None,
     }
 
 

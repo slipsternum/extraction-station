@@ -73,7 +73,7 @@ async def upload_image(photo: UploadFile = File(...), ctx: Ctx = Depends(get_ctx
     color = await asyncio.to_thread(images.dominant_color, framed)
     if reading:
         remember_reading(token, reading)
-    return {"token": token, "url": f"/images/{token}.jpg", "color": color}
+    return {"token": token, "url": f"images/{token}.jpg", "color": color}
 
 
 @router.get("/ai/status")
