@@ -124,7 +124,7 @@ Add this to the `server` block for `applepie.minotaur-pomfret.ts.net` in `/etc/n
 
 ```nginx
     # Coffee stash kiosk: tailnet users only, never Funnel (docs/DEPLOY.md in extraction-station, branch kiosk)
-    location = /coffee-kiosk { return 301 /coffee-kiosk/; }
+    location = /coffee-kiosk { return 301 https://$host/coffee-kiosk/; }   # absolute https: Nginx only sees plain http from tailscaled
     location /coffee-kiosk/ {
         allow 127.0.0.1;
         deny all;
