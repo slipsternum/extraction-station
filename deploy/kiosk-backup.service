@@ -11,6 +11,7 @@ Description=Coffee stash kiosk backup
 [Service]
 Type=oneshot
 User=jayhan
+UMask=0077
 WorkingDirectory=/home/jayhan/programs/coffee-kiosk/current
 EnvironmentFile=/home/jayhan/programs/coffee-kiosk/shared/.env
 Environment=KIOSK_DATA_DIR=/home/jayhan/programs/coffee-kiosk/shared/data

@@ -62,6 +62,7 @@ def main() -> int:
     backup_dir = Path(os.environ.get("KIOSK_BACKUP_DIR", "/home/jayhan/programs/coffee-kiosk/backups"))
     keep_days = int(os.environ.get("KIOSK_BACKUP_KEEP_DAYS", "14"))
     now = datetime.now()
+    os.umask(0o077)
 
     try:
         dest = backup(data_dir, backup_dir, now)

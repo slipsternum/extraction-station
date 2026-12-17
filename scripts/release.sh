@@ -10,7 +10,7 @@ ref="${1:-HEAD}"
 
 version=$(git rev-parse --short=12 "$ref")
 name="coffee-kiosk-$version"
-paths=(kiosk static deploy scripts pyproject.toml uv.lock .python-version .env.example README.md)
+paths=(kiosk static deploy scripts pyproject.toml uv.lock .env.example README.md)
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
