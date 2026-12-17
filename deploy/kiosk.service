@@ -1,29 +1,27 @@
-# Coffee kiosk app service.
-#
-# Placeholder: __KIOSK_USER__ is the Pi user that deploys and runs the app.
+# Coffee kiosk app service on applepie (user jayhan). See docs/DEPLOY.md.
 #
 # Install:
-#   sed 's/__KIOSK_USER__/<user>/g' deploy/kiosk.service | sudo tee /etc/systemd/system/kiosk.service
+#   sudo cp deploy/kiosk.service /etc/systemd/system/
 #   sudo systemctl daemon-reload
 #   sudo systemctl enable --now kiosk
 #
-# Layout under /opt/coffee-kiosk: releases/<version>/, current -> a release,
+# Layout under /home/jayhan/programs/coffee-kiosk: releases/<version>/, current -> a release,
 # shared/.env, shared/data (database and images), backups/.
-# The deployer runs `uv sync --frozen --no-dev` in the release directory before
-# switching the `current` symlink, so the service runs the prebuilt venv directly.
+# Each release runs `uv sync --frozen --no-dev` before `current` is switched to it,
+# so the service runs the release's prebuilt venv directly.
 
 [Unit]
 Description=Coffee stash kiosk
 After=network.target
 
 [Service]
-User=__KIOSK_USER__
-WorkingDirectory=/opt/coffee-kiosk/current
-EnvironmentFile=/opt/coffee-kiosk/shared/.env
-Environment=KIOSK_DATA_DIR=/opt/coffee-kiosk/shared/data
+User=jayhan
+WorkingDirectory=/home/jayhan/programs/coffee-kiosk/current
+EnvironmentFile=/home/jayhan/programs/coffee-kiosk/shared/.env
+Environment=KIOSK_DATA_DIR=/home/jayhan/programs/coffee-kiosk/shared/data
 Environment=KIOSK_HOST=127.0.0.1
 Environment=KIOSK_PORT=8087
-ExecStart=/opt/coffee-kiosk/current/.venv/bin/kiosk
+ExecStart=/home/jayhan/programs/coffee-kiosk/current/.venv/bin/kiosk
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

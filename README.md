@@ -24,6 +24,6 @@ Data (SQLite database and bag images) lives in `KIOSK_DATA_DIR` (default `./.dat
 
 ## Deploy
 
-The Raspberry Pi runs a release tarball from `/opt/coffee-kiosk/current` under `deploy/kiosk.service` on `127.0.0.1:8087`. Nothing is built on the Pi beyond `uv sync --frozen --no-dev`. Unit install steps are in each unit file's header comment.
+The Raspberry Pi (applepie) runs a release from `/home/jayhan/programs/coffee-kiosk/current` under `deploy/kiosk.service` on `127.0.0.1:8087`. Nothing is built on the Pi beyond `uv sync --frozen --no-dev`. The runbook is `docs/DEPLOY.md`.
 
 The old Telegram bot lives untouched in `legacy/`.

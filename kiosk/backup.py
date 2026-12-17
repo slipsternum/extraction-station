@@ -2,7 +2,7 @@
 
 Usage (from the release root): python3 -m kiosk.backup
 
-Env: KIOSK_DATA_DIR (./.data), KIOSK_BACKUP_DIR (/opt/coffee-kiosk/backups),
+Env: KIOSK_DATA_DIR (./.data), KIOSK_BACKUP_DIR (/home/jayhan/programs/coffee-kiosk/backups),
 KIOSK_BACKUP_KEEP_DAYS (14).
 """
 
@@ -59,7 +59,7 @@ def prune(backup_dir: Path, keep_days: int, now: datetime) -> list[Path]:
 
 def main() -> int:
     data_dir = Path(os.environ.get("KIOSK_DATA_DIR", "./.data"))
-    backup_dir = Path(os.environ.get("KIOSK_BACKUP_DIR", "/opt/coffee-kiosk/backups"))
+    backup_dir = Path(os.environ.get("KIOSK_BACKUP_DIR", "/home/jayhan/programs/coffee-kiosk/backups"))
     keep_days = int(os.environ.get("KIOSK_BACKUP_KEEP_DAYS", "14"))
     now = datetime.now()
 
